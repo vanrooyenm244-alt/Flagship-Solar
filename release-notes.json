@@ -1,7 +1,8 @@
 {
-  "version": "flagship-ops-v172-calendar-confirm",
-  "date": "2026-11-09",
+  "version": "flagship-ops-v174-stock-count-layout",
+  "date": "2026-12-01",
   "changes": [
+    "Stock count actions stay above the shortcuts and theme controls on phones and computers.",
     "Calendar opens with the month view; Google Calendar bookings are stored centrally under mjflagship@gmail.com and read back with updates and cancellation.",
     "Booking details include editing, all-day/multiple-day work and repeating bookings.",
     "Google connection failures are shown explicitly while the TimeTree archive remains available.",
@@ -25,6 +26,7 @@
     "Printable approved overtime report with two blank rows between worker/pay-cycle groups."
   ],
   "tests": [
+    "Choose a stock location and verify Send count is visible and clickable on phone and desktop.",
     "Complete one real assigned appointment and verify it remains completed after refresh; reopen it and verify the audit log.",
     "Disable local storage or test an affected device and confirm the Calendar shows live server bookings.",
     "Open dashboard and compare today's bookings with Calendar and TimeTree, including repeating jobs.",
