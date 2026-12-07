@@ -1,7 +1,8 @@
 {
-  "version": "flagship-ops-v174-stock-count-layout",
-  "date": "2026-12-01",
+  "version": "flagship-ops-v175-proposal-picker",
+  "date": "2026-12-07",
   "changes": [
+    "The Value Proposal price picker keeps the manual Add button visible above the navigation and theme controls.",
     "Stock count actions stay above the shortcuts and theme controls on phones and computers.",
     "Calendar opens with the month view; Google Calendar bookings are stored centrally under mjflagship@gmail.com and read back with updates and cancellation.",
     "Booking details include editing, all-day/multiple-day work and repeating bookings.",
@@ -26,6 +27,7 @@
     "Printable approved overtime report with two blank rows between worker/pay-cycle groups."
   ],
   "tests": [
+    "Add a manual Roof Structure to a Value Proposal and check that its quantity follows the panel count.",
     "Choose a stock location and verify Send count is visible and clickable on phone and desktop.",
     "Complete one real assigned appointment and verify it remains completed after refresh; reopen it and verify the audit log.",
     "Disable local storage or test an affected device and confirm the Calendar shows live server bookings.",
