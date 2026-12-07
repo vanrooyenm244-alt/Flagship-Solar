@@ -3,8 +3,8 @@
  * Source rows disappear only from views on an explicit archived source record.
  */
 var TT_EVENTS_='TimeTreeEvents',TT_HISTORY_='TimeTreeHistory';
-function ttSheet_(name,headers){
-  var ss=SpreadsheetApp.getActiveSpreadsheet(),sh=ss.getSheetByName(name)||ss.insertSheet(name);
+function ttSheet_(name,headers,spreadsheet){
+  var ss=spreadsheet||SpreadsheetApp.getActiveSpreadsheet(),sh=ss.getSheetByName(name)||ss.insertSheet(name);
   if(sh.getMaxColumns()<headers.length)sh.insertColumnsAfter(sh.getMaxColumns(),headers.length-sh.getMaxColumns());
   if(!sh.getLastRow())sh.appendRow(headers);
   var actual=sh.getRange(1,1,1,headers.length).getValues()[0];

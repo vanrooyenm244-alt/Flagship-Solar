@@ -63,6 +63,15 @@ function workCalendarEvent_(input,company){
   out.technician=selected.map(function(x){return x.name;}).join(', ');
   return out;
 }
+var FLAGSHIP_CALENDAR_WORKBOOK_ID_='1x3IVqaLVq0MUM_bWs7-Cw-tcmPW-eeHvhNKIzyx3_W8';
+function flagshipCalendarSpreadsheet_(){
+  return SpreadsheetApp.openById(FLAGSHIP_CALENDAR_WORKBOOK_ID_);
+}
+function workCalendarBookingRow_(sh,id){
+  if(!sh||sh.getLastRow()<2)return 0;
+  var found=sh.getRange(2,1,sh.getLastRow()-1,1).createTextFinder(id).matchEntireCell(true).useRegularExpression(false).findNext();
+  return found?found.getRow():0;
+}
 function workCalendarNotificationSheet_(){
   return ttSheet_('CalendarNotifications',['ID','Company','Username','Type','Event ID','Title','Body','Run At','Start At','Status','Created At','Delivered At']);
 }
@@ -87,16 +96,21 @@ function workCalendarSave_(body){
   var input=quoteJobBindBooking_(body.event||{},company);
   var event=workCalendarEvent_(input,company),lock=LockService.getScriptLock();lock.waitLock(15000);
   try{
-    var sh=ttSheet_('ScheduledJobs',['ID','Company','Date','Start','End','Technician','Data JSON','Updated','Created By']);
-    var found=sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,1).createTextFinder(event.id).matchEntireCell(true).useRegularExpression(false).findNext():null;
-    var row=found?found.getRow():0;
-    if(row&&String(sh.getRange(row,2).getValue())!==company)throw Error('Booking belongs to another company');
-    var previous=row?JSON.parse(String(sh.getRange(row,7).getValue()||'{}')):null;
+    var flagship=company==='Flagship Solar';
+    var sh=ttSheet_('ScheduledJobs',['ID','Company','Date','Start','End','Technician','Data JSON','Updated','Created By'],
+      flagship?flagshipCalendarSpreadsheet_():undefined);
+    var row=workCalendarBookingRow_(sh,event.id),previousSheet=sh,previousRow=row;
+    if(flagship&&!row){
+      previousSheet=SpreadsheetApp.getActiveSpreadsheet().getSheetByName('ScheduledJobs');
+      previousRow=workCalendarBookingRow_(previousSheet,event.id);
+    }
+    if(previousRow&&String(previousSheet.getRange(previousRow,2).getValue())!==company)throw Error('Booking belongs to another company');
+    var previous=previousRow?JSON.parse(String(previousSheet.getRange(previousRow,7).getValue()||'{}')):null;
     if(typeof workGoogleSave_==='function'){
       var google=workGoogleSave_(event,input);
       Object.assign(event,{source:'google',googleEventId:google.googleEventId,googleEtag:google.googleEtag,sourceUrl:google.sourceUrl,startAt:google.startAt,endAt:google.endAt});
     }
-    var now=new Date();event.updatedAt=now.getTime();event.createdBy=row?String(sh.getRange(row,9).getValue()):u.username;
+    var now=new Date();event.updatedAt=now.getTime();event.createdBy=previousRow?String(previousSheet.getRange(previousRow,9).getValue()):u.username;
     var values=[event.id,company,event.date,event.startTime,event.endTime,event.technician,JSON.stringify(event),now,event.createdBy];
     if(row)sh.getRange(row,1,1,values.length).setValues([values]);else{sh.appendRow(values);row=sh.getLastRow();}
     sh.getRange(row,8).setNumberFormat('dd/MM/yyyy HH:mm:ss');
@@ -147,12 +161,19 @@ function workCalendarNotificationsAck_(body){
   return {ok:true,acknowledged:count};
 }
 function workCalendarList_(u,company,body){
-  var sh=SpreadsheetApp.getActiveSpreadsheet().getSheetByName('ScheduledJobs'),events=[];
-  if(!sh||sh.getLastRow()<2)return events;
-  var window=body.bookingId?{bookingId:String(body.bookingId)}:ttCalendarWindow_(body);
-  sh.getRange(2,1,sh.getLastRow()-1,9).getValues().forEach(function(row){
-    if(row[1]!==company)return;
-    if(window&&window.bookingId&&row[0]!==window.bookingId)return;
+  var books=[SpreadsheetApp.getActiveSpreadsheet()],records=new Map(),events=[];
+  if(company==='Flagship Solar')books.push(flagshipCalendarSpreadsheet_());
+  var window=body.bookingId?{bookingId:String(body.bookingId)}:typeof ttCalendarWindow_==='function'?ttCalendarWindow_(body):null;
+  books.forEach(function(book){
+    var sh=book.getSheetByName('ScheduledJobs');
+    if(!sh||sh.getLastRow()<2)return;
+    sh.getRange(2,1,sh.getLastRow()-1,9).getValues().forEach(function(row){
+      if(row[1]!==company)return;
+      if(window&&window.bookingId&&String(row[0])!==window.bookingId)return;
+      records.set(String(row[0]),row);
+    });
+  });
+  records.forEach(function(row){
     var e=JSON.parse(row[6]);
     if(window&&!window.bookingId&&!(e.recurrences||[]).length&&((e.endDate||e.date)<window.from||e.date>window.to))return;
     if(u.role==='Worker'&&!jobCardAssigned_(e.technician,u.name))return;

@@ -65,3 +65,36 @@ test('query booking survives the existing app navigation replacing the hash',asy
 test('opening the existing New Job form cannot clear the pending booking during prefill',async()=>{const x=browser('#book-job=300&company=hi','manager');x.a.fill=()=>x.w.QuoteJobCalendar.clear();x.respond({ok:true,job:{jobNo:'300'}});await tick();assert.equal(x.w.location.hash,'#book-job=300&company=hi');});
 
 test('active managers can be assigned their own site visits',()=>{const {c}=backend();c.sheet_=()=>({getLastRow:()=>4,getRange:()=>({getValues:()=>[['manager','Michael','Admin','Active'],['tech','Jacobus','Technician','Active'],['old','Inactive','Admin','Inactive']]})});vm.runInContext(fs.readFileSync('apps-script/WorkCalendar.gs','utf8'),c);assert.deepEqual(Array.from(c.workCalendarEligibleUsers_(),u=>u.username),['manager','tech']);});
+
+test('Flagship schedules save to the dedicated workbook and supersede matching legacy rows',()=>{
+ const {c,rows}=backend();
+ const event={id:'sheet-route',assignedUsernames:['manager'],customer:'Current booking',date:'2026-11-10',startTime:'09:00',endTime:'10:00'};
+ const company='Flagship Solar';
+ const legacyEvent={...event,customer:'Old copy',company};
+ const oldRow=[event.id,company,event.date,event.startTime,event.endTime,'',JSON.stringify(legacyEvent),new Date(),'original'];
+ const oldSheet={
+  getLastRow:()=>2,
+  getRange:(row,column)=>({
+   getValues:()=>[oldRow],
+   getValue:()=>oldRow[column-1],
+   createTextFinder:()=>({matchEntireCell(){return this;},useRegularExpression(){return this;},findNext:()=>({getRow:()=>2})})
+  })
+ };
+ const scheduled=c.ttSheet_();
+ const newBook={getSheetByName:()=>scheduled};
+ c.SpreadsheetApp.getActiveSpreadsheet=()=>({getSheetByName:()=>oldSheet});
+ c.SpreadsheetApp.openById=id=>{
+  assert.equal(id,'1x3IVqaLVq0MUM_bWs7-Cw-tcmPW-eeHvhNKIzyx3_W8');
+  return newBook;
+ };
+ c.ttSheet_=(name,headers,book)=>{assert.equal(name,'ScheduledJobs');assert.equal(book,newBook);return scheduled;};
+ const body={action:'scheduleJob',event};
+ c.workCalendarSave_(body);
+ c.workCalendarSave_(body);
+ assert.equal(rows.length,2);
+ assert.equal(rows[1][8],'original');
+ assert.equal(JSON.parse(oldRow[6]).customer,'Old copy');
+ const bookings=c.workCalendarList_({role:'Admin'},company,{bookingId:event.id});
+ assert.equal(bookings.length,1);
+ assert.equal(bookings[0].customer,event.customer);
+});

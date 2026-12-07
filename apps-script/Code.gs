@@ -1609,7 +1609,18 @@ function jobCardDeleteLocked_(body){
 }
 
 /* ================= CALENDAR / SCHEDULING ================= */
-function calendarList_(body){var u=auth_(body,['Admin','Technician','Worker']),sh=sheet_('Calendar'),n=sh.getLastRow();var mirror=typeof timeTreeList_==='function'?timeTreeList_(u,'Flagship Solar',body):{events:[],lastImportAt:null};if(n<2)return {ok:true,events:jobCompletionOverlay_(mirror.events,'Flagship Solar'),lastImportAt:mirror.lastImportAt};var out=[];sh.getRange(2,1,n-1,12).getValues().forEach(function(r){if(!r[0])return;if(u.role==='Worker'&&!jobCardAssigned_(r[6],u.name))return;out.push({id:String(r[0]),customer:String(r[1]),site:String(r[2]),date:dateStr_(r[3]),startTime:String(r[4]||''),endTime:String(r[5]||''),technician:String(r[6]||''),company:String(r[7]||''),jobType:String(r[8]||''),notes:String(r[9]||''),status:String(r[10]||'SCHEDULED'),updatedAt:r[11] instanceof Date?r[11].getTime():Number(r[11])||0});});return {ok:true,events:jobCompletionOverlay_(out.concat(mirror.events),'Flagship Solar'),lastImportAt:mirror.lastImportAt};}
+function flagshipCalendarRows_(){
+  var rows=new Map();
+  [SpreadsheetApp.getActiveSpreadsheet(),flagshipCalendarSpreadsheet_()].forEach(function(book){
+    var sh=book.getSheetByName('Calendar');
+    if(!sh||sh.getLastRow()<2)return;
+    sh.getRange(2,1,sh.getLastRow()-1,12).getValues().forEach(function(row){
+      if(row[0])rows.set(String(row[0]),row);
+    });
+  });
+  return Array.from(rows.values());
+}
+function calendarList_(body){var u=auth_(body,['Admin','Technician','Worker']),rows=flagshipCalendarRows_();var mirror=typeof timeTreeList_==='function'?timeTreeList_(u,'Flagship Solar',body):{events:[],lastImportAt:null};var out=[];rows.forEach(function(r){if(!r[0])return;if(u.role==='Worker'&&!jobCardAssigned_(r[6],u.name))return;out.push({id:String(r[0]),customer:String(r[1]),site:String(r[2]),date:dateStr_(r[3]),startTime:String(r[4]||''),endTime:String(r[5]||''),technician:String(r[6]||''),company:String(r[7]||''),jobType:String(r[8]||''),notes:String(r[9]||''),status:String(r[10]||'SCHEDULED'),updatedAt:r[11] instanceof Date?r[11].getTime():Number(r[11])||0});});return {ok:true,events:jobCompletionOverlay_(out.concat(mirror.events),'Flagship Solar'),lastImportAt:mirror.lastImportAt};}
 /* Completion tracking is separate from TimeTree and the Quote Job List.
  * Every change is append-only, authenticated, and scoped to one event and date. */
 var JOB_COMPLETION_SPREADSHEET_ID_='1Kz4shFHxg5XzCGqsj68TEFEszbVooemi5AEhfklvVPs';
@@ -1650,8 +1661,7 @@ function calendarCompletionSet_(body){
  if(id.indexOf('tt:')===0){
   visible=timeTreeList_(u,company).events;
  }else if(company==='Flagship Solar'){
-  var sh=sheet_('Calendar'),n=sh.getLastRow();
-  if(n>1)sh.getRange(2,1,n-1,12).getValues().forEach(function(r){
+  flagshipCalendarRows_().forEach(function(r){
    if(String(r[0])!==id)return;
    if(u.role==='Worker'&&!jobCardAssigned_(r[6],u.name))return;
    visible.push({id:id,date:date,technician:r[6]});
@@ -1665,7 +1675,21 @@ function calendarCompletionSet_(body){
  return {ok:true,eventId:id,occurrenceDate:date,completed:body.completed,completedBy:String(u.name||u.username)};
 }
 
-function calendarSave_(body){var u=auth_(body,['Admin','Technician']),e=body.event||{},id=String(e.id||'').trim(),customer=String(e.customer||'').trim(),date=String(e.date||'').trim();if(id.indexOf('tt:')===0)throw Error('Edit this booking in TimeTree');if(!id||!customer||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error('Calendar ID, customer and valid date are required.');var sh=sheet_('Calendar'),n=sh.getLastRow(),row=0;if(n>=2){var ids=sh.getRange(2,1,n-1,1).getValues();for(var i=0;i<ids.length;i++)if(String(ids[i][0])===id){row=i+2;break;}}var now=new Date(),data=[id,customer,String(e.site||''),date,String(e.startTime||''),String(e.endTime||''),String(e.technician||''),String(e.company||''),String(e.jobType||''),String(e.notes||''),String(e.status||'SCHEDULED'),now];if(row)sh.getRange(row,1,1,12).setValues([data]);else sh.appendRow(data);log_(u.username,'calendarSave',id,customer,date);return {id:id,updatedAt:now.getTime()};}
+function calendarSave_(body){
+  var u=auth_(body,['Admin','Technician']),e=body.event||{},id=String(e.id||'').trim(),customer=String(e.customer||'').trim(),date=String(e.date||'').trim();
+  if(id.indexOf('tt:')===0)throw Error('Edit this booking in TimeTree');
+  if(!id||!customer||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('Calendar ID, customer and valid date are required.');
+  var lock=LockService.getScriptLock();lock.waitLock(15000);
+  try{
+    var sh=flagshipCalendarSpreadsheet_().getSheetByName('Calendar');
+    if(!sh)throw Error('Configured Flagship workbook is missing its Calendar tab.');
+    var row=workCalendarBookingRow_(sh,id),now=new Date();
+    var data=[id,customer,String(e.site||''),date,String(e.startTime||''),String(e.endTime||''),String(e.technician||''),String(e.company||''),String(e.jobType||''),String(e.notes||''),String(e.status||'SCHEDULED'),now];
+    if(row)sh.getRange(row,1,1,12).setValues([data]);else sh.appendRow(data);
+    log_(u.username,'calendarSave',id,customer,date);
+    return {id:id,updatedAt:now.getTime()};
+  }finally{lock.releaseLock();}
+}
 
 /* ================= VALUE PROPOSAL SERVER WORKFLOW ================= */
 function proposalSheet_(){ return sheet_('Proposals'); }

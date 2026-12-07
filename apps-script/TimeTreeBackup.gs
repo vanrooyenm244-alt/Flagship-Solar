@@ -19,8 +19,12 @@ function ttBackupJson_(folder,name,value){
 function ttBackupMirror_(deadline){
   var p=PropertiesService.getScriptProperties(),ss=SpreadsheetApp.getActiveSpreadsheet();
   var folder=ttBackupFolder_('Calendar records'),count=0;
-  ['TimeTreeEvents','TimeTreeHistory','TimeTreeSourceArchive','ScheduledJobs'].forEach(function(name){
-    var sh=ss.getSheetByName(name);if(!sh||sh.getLastRow()<2||Date.now()>deadline)return;
+  var sources=['TimeTreeEvents','TimeTreeHistory','TimeTreeSourceArchive','ScheduledJobs'].map(function(name){
+    return {book:ss,tab:name,key:name};
+  });
+  sources.push({book:flagshipCalendarSpreadsheet_(),tab:'ScheduledJobs',key:'FlagshipScheduledJobs'});
+  sources.forEach(function(source){
+    var name=source.key,sh=source.book.getSheetByName(source.tab);if(!sh||sh.getLastRow()<2||Date.now()>deadline)return;
     var last=sh.getLastRow(),width=sh.getLastColumn(),key='TT_BACKUP_ROW_'+name,row=Math.max(2,Number(p.getProperty(key)||2));
     if(row>last)row=2;
     // Bounded blocks avoid the Sheets 50,000-character cell limit in backup files.
