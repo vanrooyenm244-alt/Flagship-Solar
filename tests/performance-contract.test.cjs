@@ -20,11 +20,24 @@ function event(i,date,extra={}){const ms=Date.parse(date+'T08:00:00Z');return {i
 test('date-indexed calendar reads retain recurrence and old data without rereading all raw JSON',()=>{
  const b=backend(),events=Array.from({length:1000},(_,i)=>event(i,'2020-01-01'));events.push(event(1000,'2026-11-03'),event(1001,'2020-01-01',{recurrences:['RRULE:FREQ=DAILY']}));
  b.c.timeTreeApply_(events,'fixture');const body={action:'calendar',from:'2026-11-01',to:'2026-11-30'};
+ const index=b.c.SpreadsheetApp.getActiveSpreadsheet().insertSheet('TimeTreeCalendarIndex');
+ index.appendRow(['ID','Start ms','End ms','Recurring','View JSON']);
+ events.forEach(e=>index.appendRow([e.id,e.startAt,e.endAt,!!e.recurrences.length,JSON.stringify({...e,raw:undefined})]));
+ const props=b.c.PropertiesService.getScriptProperties();
+ props.setProperty('TIMETREE_VIEW_INDEX_REV',props.getProperty('TIMETREE_VIEW_SOURCE_REV'));
  const first=b.get(body);assert.equal(first.ok,true,first.error);assert.equal(first.events.length,2);assert.ok(first.events.every(e=>!e.raw));b.reads.length=0;
  assert.equal(b.get(body).events.length,2);assert.equal(b.reads.filter(r=>r.sheet==='TimeTreeEvents').length,0);
  assert.equal(b.reads.filter(r=>r.sheet==='TimeTreeCalendarIndex'&&r.c===5).reduce((n,r)=>n+r.n,0),2);
  assert.equal(b.sheets.get('TimeTreeEvents').rows.length,1003);assert.equal(b.get({action:'calendar',from:'2020-01-01',to:'2020-01-31'}).events.length,1001);
- b.c.timeTreeApply_([event(1002,'2026-11-04')],'new');assert.equal(b.get(body).events.length,3);
+ b.c.timeTreeApply_([event(1002,'2026-11-04')],'new');
+ b.c.SpreadsheetApp.getActiveSpreadsheet().insertSheet=()=>assert.fail('Calendar reads cannot create sheets');
+ index.getRange=()=>assert.fail('Stale index cannot be read or written');
+ b.reads.length=0;
+ const stale=b.get(body);
+ assert.equal(stale.archiveWarning,undefined);
+ assert.equal(stale.events.length,3);
+ assert.ok(b.reads.filter(r=>r.sheet==='TimeTreeEvents').every(r=>r.n<=200));
+ assert.equal(b.get({action:'calendar',bookingId:'tt:63108444:event-1002'}).events[0].id,'tt:63108444:event-1002');
 });
 test('date index applies company and worker permission filters on every request',()=>{const b=backend();b.c.timeTreeApply_([event(1,'2026-11-03')],'fixture');assert.equal(b.get({action:'hiCalendar',from:'2026-11-01',to:'2026-11-30'}).events.length,0);assert.equal(b.get({action:'calendar',from:'2026-11-01',to:'2026-11-30'},'worker').events.length,0);assert.equal(b.get({action:'calendar',from:'bad',to:'2026-11-30'}).ok,false);});
 test('single job card lookup reads one card and retains assignment restrictions',()=>{const b=backend(),sh=b.sheets.get('JobCards');for(let i=0;i<100;i++)sh.appendRow(['card-'+i,'JC-'+i,'Client','Site','2026-11-03','Other Worker','','DRAFT','admin','','',JSON.stringify({company:'Flagship Solar'})]);b.reads.length=0;assert.equal(b.get({action:'jobCards',id:'card-50'}).jobCards.length,1);assert.equal(b.reads.filter(r=>r.sheet==='JobCards'&&r.m===12).reduce((sum,r)=>sum+r.n,0),1);assert.equal(b.get({action:'jobCards',id:'card-50'},'worker').jobCards.length,0);});

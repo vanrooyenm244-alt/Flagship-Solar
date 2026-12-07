@@ -1,7 +1,8 @@
 {
-  "version": "flagship-ops-v175-proposal-picker",
+  "version": "flagship-ops-v176-calendar-roof-edit",
   "date": "2026-12-07",
   "changes": [
+    "Edit a roof structure from the proposal summary with the existing description and price filled in. Calendar reads use the TimeTree archive without rebuilding its index in Sheets.",
     "The Value Proposal price picker keeps the manual Add button visible above the navigation and theme controls.",
     "Stock count actions stay above the shortcuts and theme controls on phones and computers.",
     "Calendar opens with the month view; Google Calendar bookings are stored centrally under mjflagship@gmail.com and read back with updates and cancellation.",

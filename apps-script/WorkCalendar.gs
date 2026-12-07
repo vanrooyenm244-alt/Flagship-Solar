@@ -183,7 +183,7 @@ function workCalendarList_(u,company,body){
 function workCalendarRead_(body){
   workCalendarPermissions_();var company=workCalendarCompany_(body),u=auth_(body,['Admin','Technician','Worker']);
   if(!permissionAllowed_(u,company,'calendar.view'))throw Error('Calendar view permission required');
-  if(typeof ttCalendarWindow_==='function')ttCalendarWindow_(body); // Validate caller input before the archive fallback can catch provider errors.
+  if(typeof ttCalendarWindow_==='function'&&(!body.bookingId||String(body.bookingId).indexOf('tt:')===0))ttCalendarWindow_(body); // Validate caller input before the archive fallback can catch provider errors.
   var result={ok:true,events:[]};
   try{result=body.bookingId&&String(body.bookingId).indexOf('tt:')!==0?result:company==='Hi Service'?hiCalendar_(body):calendarList_(body);}
   catch(error){result.archiveWarning='TimeTree archive unavailable: '+String(error.message||error);}
