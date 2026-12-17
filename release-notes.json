@@ -1,7 +1,8 @@
 {
-  "version": "flagship-ops-v176-calendar-roof-edit",
-  "date": "2026-12-07",
+  "version": "flagship-ops-v177-stock-item-management",
+  "date": "2026-12-17",
   "changes": [
+    "Flagship stock: Roof Screws displays as Tek Screws, with Roof Screws Wood immediately below it in Roof Structure. Stock managers may edit display names and order without changing stock keys or counts.",
     "Edit a roof structure from the proposal summary with the existing description and price filled in. Calendar reads use the TimeTree archive without rebuilding its index in Sheets.",
     "The Value Proposal price picker keeps the manual Add button visible above the navigation and theme controls.",
     "Stock count actions stay above the shortcuts and theme controls on phones and computers.",
@@ -28,6 +29,7 @@
     "Printable approved overtime report with two blank rows between worker/pay-cycle groups."
   ],
   "tests": [
+    "Open Flagship Stock, select Roof Structure and check Tek Screws followed by Roof Screws Wood. Edit and save display metadata; refresh and verify the order and stock quantities.",
     "Add a manual Roof Structure to a Value Proposal and check that its quantity follows the panel count.",
     "Choose a stock location and verify Send count is visible and clickable on phone and desktop.",
     "Complete one real assigned appointment and verify it remains completed after refresh; reopen it and verify the audit log.",

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="flagship-release" content="flagship-ops-v176-calendar-roof-edit">
+<meta name="flagship-release" content="flagship-ops-v177-stock-item-management">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1F4E79">
@@ -5399,7 +5399,7 @@ document.getElementById('xeroSyncItems').addEventListener('click',xeroSyncItems_
 /* A count, nothing more. You pick one place and count it; the app sends
    back that column alone, so four people counting four places never
    write over each other. Numbers live on the phone until they go. */
-var ST={company:'Flagship Solar',place:'', items:[], cats:[], places:[], counts:{}, cat:'', q:''};
+var ST={company:'Flagship Solar',place:'', items:[], cats:[], places:[], counts:{}, cat:'', q:'', displayRevision:null};
 
 function showStock(){if(!hasPermission_('stock.view')){showHome();return;}
   backTo='screenHome';
@@ -5411,12 +5411,14 @@ function showStock(){if(!hasPermission_('stock.view')){showHome();return;}
   show('screenStock');
   loadStock();
   stockShowAdminTools_();
+  stockCloseManager_();
   get1('cfg','stockdraft-'+JSON.stringify([ME&&ME.username,ST.company])).then(function(d){
     if(d&&d.place){var saved=StockJournal.read(ME&&ME.username,ST.company,d.place);pickPlace(d.place);if(!saved){ST.counts=d.counts||{};saveStockDraft();renderStock();}}
   }).catch(function(){});
 }
 
 function loadStock(){
+  ST.displayRevision=null;stockShowAdminTools_();
   var company=ST.company,owner=ME;function current(){return ST.company===company&&ME===owner;}
   var box=document.getElementById('stPlaces');
 
@@ -5444,6 +5446,8 @@ function loadStock(){
       if(!current())return;
 
       ST.items=j.stock||[];
+      ST.displayRevision=typeof j.displayRevision==='string'?j.displayRevision:null;
+      stockShowAdminTools_();
       ST.places=j.places||(ST.company==='Hi Service'?['Stoor','CEY 59799','CEY 67212']:['Store','GWM','NP200']);
       ST.cats=j.categories||[];
 
@@ -5577,6 +5581,7 @@ document.getElementById('stQ').addEventListener('input',function(){
 
 document.getElementById('stCompany').addEventListener('change',function(){
   if(ST.place)saveStockDraft();
+  stockCloseManager_();ST.displayRevision=null;
   STOCK_DAILY_REPORT=null;document.getElementById('stReport').innerHTML='';ST.company=this.value;ST.place='';ST.counts={};ST.items=[];ST.cats=[];ST.places=[];
   document.getElementById('stBody').classList.remove('hidden');loadStock();
 });
@@ -6370,6 +6375,7 @@ function stockShowAdminTools_(){
   if(!tools) return;
   var role=String((ME&&ME.role)||'').toLowerCase();
   tools.style.display=hasPermission_('stock.manage')?'block':'none';
+  var manage=document.getElementById('stManageItems');if(manage){manage.hidden=ST.company!=='Flagship Solar';manage.disabled=!ST.displayRevision;}
 }
 
 function stockForm_(){
@@ -6440,19 +6446,31 @@ function stockSaveItem_(){
     });
 }
 
+function stockCloseManager_(){var p=document.getElementById('stManagePanel');if(p){p.replaceChildren();p.className='';}}
 document.getElementById('stManageItems').addEventListener('click',function(){
-  if(!hasPermission_('stock.manage')||ST.company!=='Flagship Solar'){alert('Available for Flagship Solar stock managers only.');return;}
-  var panel=document.getElementById('stManagePanel'),items=ST.items.map(function(r){return {item:r.item,description:r.description||r.item};});
-  if(!items.length){alert('Load stock first.');return;}
+  if(!hasPermission_('stock.manage')||ST.company!=='Flagship Solar'||!ST.displayRevision)return;
+  var panel=document.getElementById('stManagePanel'),owner=ME,revision=ST.displayRevision,items=ST.items.map(function(r){return {item:r.item,description:r.description||r.item};}),busy=false;
+  function valid(){return ME===owner&&ST.company==='Flagship Solar'&&hasPermission_('stock.manage');}
   function draw(){
-    panel.innerHTML='<h3>Manage Stock Items</h3><p>Change descriptions and display order. Counts remain unchanged.</p>';
+    panel.className='st-admin-form';
+    panel.innerHTML='<h3>Manage Stock Items</h3><p class="hint">Change descriptions and display order. Counts remain unchanged.</p>';
     items.forEach(function(r,i){
-      var row=document.createElement('div');row.className='row';
-      var input=document.createElement('input');input.value=r.description;input.setAttribute('aria-label','Item description');input.oninput=function(){r.description=input.value;};row.appendChild(input);
-      [-1,1].forEach(function(d){var b=document.createElement('button');b.type='button';b.textContent=d<0?'↑':'↓';b.disabled=i+d<0||i+d>=items.length;b.onclick=function(){var x=items[i+d];items[i+d]=items[i];items[i]=x;draw();};row.appendChild(b);});panel.appendChild(row);
+      var row=document.createElement('div');row.className='row';row.style.marginTop='7px';
+      var input=document.createElement('input');input.value=r.description;input.maxLength=200;input.setAttribute('aria-label','Description for '+r.item);input.oninput=function(){r.description=input.value;};row.appendChild(input);
+      [-1,1].forEach(function(d){var b=document.createElement('button');b.type='button';b.className='btn ghost';b.style.flex='0 0 44px';b.textContent=d<0?'↑':'↓';b.setAttribute('aria-label',(d<0?'Move up ':'Move down ')+r.description);b.disabled=i+d<0||i+d>=items.length;b.onclick=function(){var x=items[i+d];items[i+d]=items[i];items[i]=x;draw();panel.children[i+d+2].scrollIntoView({block:'nearest'});};row.appendChild(b);});panel.appendChild(row);
     });
-    var save=document.createElement('button');save.className='btn';save.textContent='Save changes';save.onclick=function(){if(ST.company!=='Flagship Solar'||!hasPermission_('stock.manage'))return;save.disabled=true;api({action:'stockDisplaySave',items:items}).then(function(){panel.innerHTML='';loadStock();}).catch(function(e){alert(e.message||e);save.disabled=false;});};panel.appendChild(save);
-    var cancel=document.createElement('button');cancel.textContent='Cancel';cancel.onclick=function(){panel.innerHTML='';};panel.appendChild(cancel);
+    var actions=document.createElement('div');actions.className='row';
+    var cancel=document.createElement('button');cancel.type='button';cancel.className='btn ghost';cancel.textContent='Cancel';cancel.onclick=function(){stockCloseManager_();};actions.appendChild(cancel);
+    var save=document.createElement('button');save.type='button';save.className='btn';save.textContent='Save changes';actions.appendChild(save);panel.appendChild(actions);
+    var status=document.createElement('p');status.setAttribute('role','status');panel.appendChild(status);
+    save.onclick=function(){
+      if(busy||!valid())return;
+      busy=true;panel.querySelectorAll('button,input').forEach(function(el){el.disabled=true;});status.textContent='Saving…';
+      api({action:'stockDisplaySave',company:'Flagship Solar',items:items,revision:revision}).then(function(j){
+        if(!j.result||j.result.saved!==items.length)throw Error('Save not confirmed.');
+        if(valid()){stockCloseManager_();loadStock();alert('Stock descriptions and order saved.');}
+      }).catch(function(e){if(!valid())return;busy=false;draw();panel.lastChild.textContent=String(e.message||e);});
+    };
   }draw();
 });
 var stAddBtn=document.getElementById('stAddItem');
