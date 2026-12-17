@@ -106,7 +106,28 @@ function stockRows_() {
       by: String(v[i][9] || '')
     });
   }
-  return out;
+  return stockDisplayRows_(out);
+}
+function stockDisplayRows_(rows){
+  var sh=flagshipStockSpreadsheet_().getSheetByName('Stock_Item_Display'),m=Object.create(null);
+  if(sh&&sh.getLastRow()>1)sh.getRange(2,1,sh.getLastRow()-1,3).getValues().forEach(function(r){m[r[0]]=r;});
+  rows.forEach(function(r,i){var x=m[r.item];r.description=x?String(x[1]):r.item==='Roof Screws'?'Tek Screws':r.item;r.displayOrder=x?Number(x[2]):i;});
+  rows.sort(function(a,b){return a.displayOrder-b.displayOrder||a.row-b.row;});
+  if(!m['Roof Screws Wood']){var a=rows.findIndex(function(r){return r.item==='Roof Screws';}),b=rows.findIndex(function(r){return r.item==='Roof Screws Wood';});if(a>=0&&b>=0){var w=rows.splice(b,1)[0];a=rows.findIndex(function(r){return r.item==='Roof Screws';});rows.splice(a+1,0,w);}}
+  return rows;
+}
+function stockDisplaySave_(user,items){
+  if(permissionKeys_(user,'Flagship Solar').indexOf('stock.manage')<0)throw Error('Permission denied');
+  var lock=LockService.getScriptLock();lock.waitLock(10000);
+  try{
+    var rows=stockRows_(),keys=Object.create(null),names=Object.create(null);
+    rows.forEach(function(r){keys[r.item]=true;});
+    if(!Array.isArray(items)||items.length!==rows.length)throw Error('Stock list changed; refresh first');
+    var values=items.map(function(r,i){var k=String(r.item),n=String(r.description||'').trim();if(!keys[k]||!n||n.length>200||/^[=+@-]/.test(n)||names[n.toLowerCase()])throw Error('Invalid or duplicate item');delete keys[k];names[n.toLowerCase()]=true;return [k,n,i];});
+    var ss=flagshipStockSpreadsheet_(),sh=ss.getSheetByName('Stock_Item_Display')||ss.insertSheet('Stock_Item_Display');
+    sh.getRange(1,1,values.length+1,3).setValues([['Original Item Key','Description','Display Order']].concat(values));
+    return {saved:values.length};
+  }finally{lock.releaseLock();}
 }
 
 /* ================= writing ================= */
@@ -235,6 +256,7 @@ function stockGet_(p, body) {
 }
 
 function stockPost_(body) {
+  if(body.action==='stockDisplaySave'){var u=auth_(body);return out_({ok:true,result:stockDisplaySave_(u,body.items)});}
   if (body.action === 'stockCount') {
     var u = auth_(body);
     var res = stockSave_(u, String(body.place || ''), body.counts || {});
