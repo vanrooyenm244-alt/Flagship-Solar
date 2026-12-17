@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="flagship-release" content="flagship-ops-v179-calendar-edit-reliability">
+<meta name="flagship-release" content="flagship-ops-v180-timetree-google-sync">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1F4E79">
@@ -6556,7 +6556,7 @@ fsClockRefresh_();
 })();
 
 function calendarConnectionText_(j){return (j.googleCalendar?(j.googleCalendar.connected?'Google Calendar connected · mjflagship@gmail.com':'Google Calendar unavailable: '+j.googleCalendar.error):'Google Calendar backend update required')+(j.lastImportAt?' · TimeTree archive '+new Date(j.lastImportAt).toLocaleString():'')+(j.archiveWarning?' · '+j.archiveWarning:'');}
-window.FlagshipCalendarBridge={company:'Flagship Solar',host:'screenCalendar',read:apiGet,request:api,refresh:function(){CAL_SEARCH_OWNER='';return showCalendar(true);},allowed:function(){return ME&&ME.role!=='Worker'&&hasPermission_('calendar.edit');},
+window.FlagshipCalendarBridge={company:'Flagship Solar',host:'screenCalendar',read:apiGet,request:api,isAdmin:function(){return !!(ME&&ME.role==='Admin');},refresh:function(){CAL_SEARCH_OWNER='';return showCalendar(true);},allowed:function(){return ME&&ME.role!=='Worker'&&hasPermission_('calendar.edit');},
  edit:function(e){document.getElementById('calNew').click();CAL_EDIT=e;CAL_REQUEST_ID=e.id;CAL_JOB_LINK=e.jobListId?{job:{jobListId:e.jobListId}}:null;
  var fields={calCustomer:e.customer,calSite:e.site,calDate:e.date,calEndDate:e.endDate||e.date,calStart:e.startTime,calEnd:e.endTime,calType:e.jobType,calNotes:e.notes,calJobNo:e.jobNo};
  Object.keys(fields).forEach(function(id){document.getElementById(id).value=fields[id]||'';});document.getElementById('calAllDay').checked=!!e.allDay;document.getElementById('calRepeat').value=e.recurrences&&e.recurrences.length?'keep':'none';
@@ -6594,7 +6594,7 @@ window.addEventListener("load",function(){QuoteJobCalendar.init({
   <button type="button" data-screen="screenStock" data-permission="stock.view" aria-label="Stock"><span aria-hidden="true">▣</span><small>Stock</small></button>
   <button type="button" data-screen="screenSettings" aria-label="Settings"><span aria-hidden="true">⚙</span><small>Settings</small></button>
 </nav>
-<script src="./quote-job-calendar.js?release=20261104-step1-query"></script><script src="./app-calendar-tools.js?release=calendar-google-20261109-confirm"></script></body>
+<script src="./quote-job-calendar.js?release=20261104-step1-query"></script><script src="./app-calendar-tools.js?release=timetree-google-sync-v180"></script></body>
 </html>
 
 

@@ -62,6 +62,7 @@ function workGoogleSave_(event,input){
   var resource=workGoogleResource_(event);
   if(existing){
     var meta=existing.extendedProperties&&existing.extendedProperties.private||{};
+    if(meta.timeTreeManaged==='1')throw Error('Edit this source booking in TimeTree.');
     if(workGoogleCompany_(existing)!==event.company||meta.appId!==event.id&&event.id!=='gcal:'+id)throw Error('Booking belongs to another company or job.');
     if(existing.status==='cancelled')throw Error('This booking was cancelled in Google Calendar. Create a new booking.');
     if(!input.googleEtag){
@@ -95,6 +96,7 @@ function workGoogleList_(u,company,body){
   do{
     var page=workGoogleRequest_('get','/events?'+query.join('&')+(token?'&pageToken='+encodeURIComponent(token):''));
     (page.items||[]).forEach(function(item){
+      if((item.extendedProperties&&item.extendedProperties.private||{}).timeTreeManaged==='1')return; // Already shown by the TimeTree source mirror.
       if(workGoogleCompany_(item)!==company)return;
       var event=workGoogleFrom_(item);
       if(body.bookingId&&event.id!==body.bookingId)return;
@@ -109,7 +111,7 @@ function workGoogleFind_(u,company,id){
   var googleId=String(id).indexOf('gcal:')===0?String(id).slice(5):workGoogleId_(company,id);
   if(!workGoogleValidId_(googleId))return null;
   var item;try{item=workGoogleRequest_('get','/events/'+encodeURIComponent(googleId));}catch(error){if(error.googleCode===404)return null;throw error;}
-  if(workGoogleCompany_(item)!==company||item.status==='cancelled')return null;
+  if((item.extendedProperties&&item.extendedProperties.private||{}).timeTreeManaged==='1'||workGoogleCompany_(item)!==company||item.status==='cancelled')return null;
   var event=workGoogleFrom_(item);
   if(u.role==='Worker'&&event.assignedUsernames.indexOf(u.username)<0&&!jobCardAssigned_(event.technician,u.name))return null;
   return event;
@@ -124,6 +126,7 @@ function workGoogleCancel_(body){
   if(!permissionAllowed_(u,company,'calendar.edit'))throw Error('Calendar scheduling permission required');
   var id=String(body.googleEventId||'');if(!workGoogleValidId_(id)||!body.googleEtag)throw Error('Refresh the booking before cancelling it.');
   var event=workGoogleRequest_('get','/events/'+encodeURIComponent(id));
+  if((event.extendedProperties&&event.extendedProperties.private||{}).timeTreeManaged==='1')throw Error('Cancel this source booking in TimeTree.');
   if(workGoogleCompany_(event)!==company)throw Error('Booking belongs to another company.');
   var cancelled=workGoogleRequest_('patch','/events/'+encodeURIComponent(id)+'?sendUpdates=none',{status:'cancelled'},body.googleEtag);
   var result={ok:true,id:body.eventId,googleEventId:id};

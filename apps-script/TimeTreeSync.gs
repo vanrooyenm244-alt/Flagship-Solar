@@ -43,9 +43,9 @@ function timeTreeSyncScheduled(){
     });
     if(Date.now()>deadline)throw Error('Read exceeded safe run time; no import performed');
     // Store every source page before changing the mirror. Never overwrite past archives.
-    ttAppendRows_(ttSheet_('TimeTreeSourceArchive',['Captured at','Run ID','Calendar ID','Part','Source JSON chunk','Full source digest']),archiveRows);
+    ttAppendRows_(ttSheet_('TimeTreeSourceArchive',['Captured at','Run ID','Calendar ID','Part','Source JSON chunk','Full source digest'],ttMirrorBook_()),archiveRows);
     Object.keys(digests).forEach(function(id){props.setProperty('TIMETREE_SOURCE_DIGEST_'+id,digests[id]);});
-    var result=timeTreeApply_(events,run);Object.keys(cursors).forEach(function(id){props.setProperty('TT_SOURCE_CURSOR_'+id,cursors[id]);});if(fullRefresh)props.setProperty('TT_LAST_FULL_RECONCILE_AT',String(Date.now()));result.fullRefresh=fullRefresh;result.sourceRecords=events.length;props.setProperty('TIMETREE_LAST_RUN_STATUS','OK: '+events.length+' records; '+result.changed+' changed; '+(fullRefresh?'full reconciliation':'incremental'));return result;
+    var result=timeTreeApply_(events,run);Object.keys(cursors).forEach(function(id){props.setProperty('TT_SOURCE_CURSOR_'+id,cursors[id]);});Object.keys(digests).forEach(function(id){props.setProperty('TT_SOURCE_LAST_READ_'+id,new Date().toISOString());});if(fullRefresh)props.setProperty('TT_LAST_FULL_RECONCILE_AT',String(Date.now()));result.fullRefresh=fullRefresh;result.sourceRecords=events.length;props.setProperty('TIMETREE_LAST_RUN_STATUS','OK: '+events.length+' records; '+result.changed+' changed; '+(fullRefresh?'full reconciliation':'incremental'));return result;
   }catch(e){props.setProperty('TIMETREE_LAST_RUN_STATUS','ERROR: '+String(e.message||e));throw e;}
   finally{lock.releaseLock();}
 }

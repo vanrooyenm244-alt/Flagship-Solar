@@ -1,7 +1,8 @@
 {
-  "version": "flagship-ops-v179-calendar-edit-reliability",
+  "version": "flagship-ops-v180-timetree-google-sync",
   "date": "2026-12-17",
   "changes": [
+    "TimeTree source records use the dedicated Calendar workbook. Admins can check source health, refresh TimeTree, and start a safe incremental Google Calendar sync with stable source IDs. Historical source rows remain preserved.",
     "Calendar edit preserves the previous technician selection; a temporary server-lock timeout is retried once without creating a second booking.",
     "Calendar: both companies now use dedicated booking and notification storage, recurring Google appointments can be edited individually, and the app confirms bookings only after the server acknowledges them.",
     "Flagship stock: Roof Screws displays as Tek Screws, with Roof Screws Wood immediately below it in Roof Structure. Stock managers may edit display names and order without changing stock keys or counts.",

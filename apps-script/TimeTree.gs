@@ -11,6 +11,22 @@ function ttSheet_(name,headers,spreadsheet){
   if(headers.some(function(h,i){return String(actual[i])!==h;}))throw Error('Unexpected '+name+' schema; no data overwritten');
   return sh;
 }
+// The complete TimeTreeEvents table was copied and verified before deployment.
+// Prefer it for new reads and writes; the original workbook remains an untouched archive.
+function ttMirrorBook_(){
+  if(typeof flagshipCalendarSpreadsheet_==='function'){
+    var book=flagshipCalendarSpreadsheet_();
+    if(book&&book.getSheetByName(TT_EVENTS_)){var p=PropertiesService.getScriptProperties();if(p.getProperty('TT_MIRROR_MIGRATED')!=='1')p.setProperty('TT_MIRROR_MIGRATED','1');return book;}
+    if(PropertiesService.getScriptProperties().getProperty('TT_MIRROR_MIGRATED')==='1')throw Error('Dedicated TimeTree mirror unavailable; legacy archive protected.');
+  }
+  return SpreadsheetApp.getActiveSpreadsheet();
+}
+function ttEventSheet_(){return ttMirrorBook_().getSheetByName(TT_EVENTS_);}
+function ttEventRecord_(id){
+  var sh=ttEventSheet_();if(!sh||sh.getLastRow()<2)return null;
+  var f=sh.getRange(2,1,sh.getLastRow()-1,1).createTextFinder(id).matchEntireCell(true).useRegularExpression(false).findNext();
+  return f?JSON.parse(String(sh.getRange(f.getRow(),4).getValue()||'{}')):null;
+}
 function ttDigest_(value){return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,String(value),Utilities.Charset.UTF_8).map(function(b){return ('0'+(b&255).toString(16)).slice(-2);}).join('');}
 function ttAuthorizeConnector_(body){
   var expected=PropertiesService.getScriptProperties().getProperty('TIMETREE_CONNECTOR_TOKEN_SHA256');
@@ -36,22 +52,29 @@ function timeTreeApply_(events,requestId){
   // Preflight the complete batch before opening or writing any sheets.
   var plan=events.map(function(e){var json=ttValidate_(e,allowed);if(seen[e.id])throw Error('Duplicate source identity in batch');seen[e.id]=true;return {e:e,json:json,digest:ttDigest_(json)};});
   if(!plan.length){props.setProperty('TIMETREE_LAST_IMPORT_AT',new Date().toISOString());return {ok:true,acceptedIds:[],changed:0};}
-  var sh=ttSheet_(TT_EVENTS_,['ID','Source updated ms','Digest','Data JSON','Mirrored at']),history=ttSheet_(TT_HISTORY_,['Recorded at','ID','Source updated ms','Digest','Data JSON','Request ID']);
-  var rows=sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,5).getValues():[],index={};
+  var book=ttMirrorBook_(),sh=ttSheet_(TT_EVENTS_,['ID','Source updated ms','Digest','Data JSON','Mirrored at'],book),history=ttSheet_(TT_HISTORY_,['Recorded at','ID','Source updated ms','Digest','Data JSON','Request ID'],book);
+  var rows=sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,3).getValues():[],index={};
   rows.forEach(function(r,i){if(index[r[0]])throw Error('Duplicate mirror row; no records overwritten');index[r[0]]={row:i+2,values:r};});
-  var accepted=[],changed=0,now=new Date(),revisions=[];
+  var accepted=[],changed=0,now=new Date(),revisions=[],updates=[],inserts=[];
   plan.forEach(function(p){var old=index[p.e.id];if(old&&(Number(old.values[1])>Number(p.e.sourceUpdatedAt)||old.values[2]===p.digest)){accepted.push(p.e.id);return;}
     // Write the full new revision first. Retrying a failed write cannot lose its history.
     // The prior revision already exists in append-only history from its initial import.
     revisions.push([now,p.e.id,p.e.sourceUpdatedAt,p.digest,p.json,requestId]);
     var data=[p.e.id,p.e.sourceUpdatedAt,p.digest,p.json,now];
-    if(old)rows[old.row-2]=data;else rows.push(data);
+    if(old)updates.push({row:old.row,values:data});else inserts.push(data);
     accepted.push(p.e.id);changed++;
   });
   ttAppendRows_(history,revisions);
   // Dedicated mirror table only; keep every existing row, including unseen bookings.
-  if(changed){if(typeof sh.getMaxRows==='function'&&sh.getMaxRows()<rows.length+1)sh.insertRowsAfter(sh.getMaxRows(),rows.length+1-sh.getMaxRows());sh.getRange(2,1,rows.length,5).setValues(rows);}
-  if(changed)props.setProperty('TIMETREE_VIEW_SOURCE_REV',Utilities.getUuid());
+  if(changed){
+    // Invalidate the read index before modifying the mirror. A failed partial
+    // write must never make an outdated index appear current.
+    props.setProperty('TIMETREE_VIEW_SOURCE_REV',Utilities.getUuid());
+    // Write only changed rows rather than rewriting thousands of historical JSON cells.
+    updates.sort(function(a,b){return a.row-b.row;});
+    for(var i=0;i<updates.length;){var at=updates[i].row,block=[updates[i++].values];while(i<updates.length&&updates[i].row===at+block.length)block.push(updates[i++].values);sh.getRange(at,1,block.length,5).setValues(block);}
+    ttAppendRows_(sh,inserts);
+  }
   props.setProperty('TIMETREE_LAST_IMPORT_AT',now.toISOString());
   return {ok:true,acceptedIds:accepted,changed:changed};
 }
@@ -61,7 +84,7 @@ function timeTreeList_(u,company,query){
     var index=ttCalendarIndex_();
     if(index)return ttWindowList_(u,company,window,index);
   }
-  var sh=SpreadsheetApp.getActiveSpreadsheet().getSheetByName(TT_EVENTS_),events=[];
+  var sh=ttEventSheet_(),events=[];
   var last=sh?sh.getLastRow():0,start=2;
   if(window&&window.bookingId&&last>1){
     start=workCalendarBookingRow_(sh,window.bookingId);
@@ -95,7 +118,7 @@ function ttCalendarWindow_(query){
 function ttCalendarIndex_(){
   var props=PropertiesService.getScriptProperties(),rev=props.getProperty('TIMETREE_VIEW_SOURCE_REV')||'initial';
   if(props.getProperty('TIMETREE_VIEW_INDEX_REV')!==rev)return null;
-  return SpreadsheetApp.getActiveSpreadsheet().getSheetByName('TimeTreeCalendarIndex');
+  return ttMirrorBook_().getSheetByName('TimeTreeCalendarIndex');
 }
 function ttWindowList_(u,company,window,sh){
   var n=sh.getLastRow()-1,events=[],selected=[];
