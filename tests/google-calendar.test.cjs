@@ -42,7 +42,7 @@ test('a recurring occurrence with Google native timestamp ID can be found, edite
 
 test('Flagship booking save waits for a server acknowledgement before publishing to the local calendar',()=>{
  const html=fs.readFileSync('index.html','utf8'),listener=html.split("getElementById('calSave').addEventListener")[1].split('/* ============ screens')[0];
- assert.ok(listener.indexOf("api({action:'scheduleJob'")<listener.indexOf("put('calendar',e)"));
+ assert.ok(listener.indexOf("calendarSaveRequest_(e")<listener.indexOf("put('calendar',e)"));
  assert.match(listener,/Booking not confirmed/);assert.match(listener,/showCalendar\(true\)/);assert.match(listener,/CAL_SEARCH_AT=0/);
  assert.doesNotMatch(listener,/Job saved on this phone/);
 });
@@ -52,4 +52,21 @@ test('cancellation cleans up the canonical local booking identity, not an untrus
  c.workCalendarCompany_=()=>event.company;c.workCalendarCancelLocal_=e=>cleaned.push(e);
  assert.equal(c.workGoogleCancel_({...saved,eventId:'forged'}).ok,true);
  assert.equal(cleaned[0].id,event.id);assert.equal(cleaned[0].company,event.company);
+});
+
+test('booking edit loads technicians once and selects existing assigned usernames when the response arrives',()=>{
+ const html=fs.readFileSync('index.html','utf8');
+ const edit=html.split("edit:function(e){document.getElementById('calNew').click();")[1].split('},openCard:')[0];
+ assert.match(edit,/CAL_EDIT=e/);assert.doesNotMatch(edit,/loadCalendarTechnicians_\(\)/);
+ const loader=html.split('window.loadCalendarTechnicians_=function(){')[1].split('function updatePermissionStatus_')[0];
+ assert.match(loader,/CAL_EDIT&&CAL_EDIT.assignedUsernames/);assert.match(loader,/request!==calTechLoad_/);assert.match(loader,/input.checked=assigned.some/);
+});
+test('a lock timeout retries exactly the same request once but other errors never retry',async()=>{
+ const html=fs.readFileSync('index.html','utf8'),source=html.slice(html.indexOf('function calendarSaveRequest_('),html.indexOf("document.getElementById('calNew').addEventListener"));
+ const messages=[],calls=[],event={id:'calendar-qa-123'};
+ const c={calOwner_:()=> 'qa-session',api:async payload=>{calls.push(JSON.stringify(payload));if(calls.length===1)throw Error('Lock timeout: another process was holding the lock for too long.');return {ok:true};}};
+ vm.createContext(c);vm.runInContext(source,c);assert.equal((await c.calendarSaveRequest_(event,m=>messages.push(m))).ok,true);
+ assert.equal(calls.length,2);assert.equal(calls[0],calls[1]);assert.equal(messages.length,1);
+ calls.length=0;c.api=async payload=>{calls.push(payload);throw Error('This booking changed in Google Calendar. Refresh before editing.');};
+ await assert.rejects(c.calendarSaveRequest_(event,()=>{}),/changed in Google/);assert.equal(calls.length,1);
 });
