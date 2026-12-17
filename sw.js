@@ -1,5 +1,5 @@
 /* Atomic app shell. Versioned assets keep open pages consistent during updates. */
-const CACHE = 'flagship-ops-v181-linked-job-cards';
+const CACHE = 'flagship-ops-v182-booking-technicians';
 const SHELL = [
   "./app-calendar-tools.js?release=timetree-google-sync-v180",
   "./quote-job-calendar.js?release=20261104-step1-query",

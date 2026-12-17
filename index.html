@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="flagship-release" content="flagship-ops-v181-linked-job-cards">
+<meta name="flagship-release" content="flagship-ops-v182-booking-technicians">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1F4E79">
@@ -1839,6 +1839,17 @@ function calLinkedCardId_(id){
   // A stable booking identity makes retried opens reuse the same draft.
   return 'jc-cal-'+Array.from(String(id)).map(function(c){return c.codePointAt(0).toString(16).padStart(6,'0');}).join('');
 }
+function calBookingTechnicians_(e){
+  if(e.source!=='timetree')return e.technician||'';
+  // TimeTree membership is not the same as the assigned technician. Its
+  // person labels are authoritative; a department label alone is not a person.
+  var people={jacobus:'Jacobus',frank:'Frank',ian:'Ian',sangwani:'Sangwani',sangwannyasulu:'Sangwani',michael:'Michael'};
+  function name(value){return people[String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase()]||'';}
+  var labels=Array.isArray(e.tags)&&e.tags.length?e.tags:[e.jobType];
+  var assigned=labels.map(function(t){return name(t&&typeof t==='object'?t.name:t);}).filter(Boolean);
+  if(!assigned.length)assigned=String(e.technician||'').split(/[,;]+/).map(name).filter(Boolean);
+  return Array.from(new Set(assigned)).join(', ');
+}
 function calOpen_(id,openCard){
   if(calOpening_[id])return calOpening_[id];
   var owner=typeof calOwner_==='function'?calOwner_():null;
@@ -1865,7 +1876,7 @@ function calOpen_(id,openCard){
       if(owner!==null&&owner!==calOwner_())return;
       if(card)return jcOpen_(card.id,false,'screenCalendar');
       if(typeof hasPermission_==='function'&&!hasPermission_('job_cards.edit'))throw new Error('Job Card creation is not permitted.');
-      card=jcBlank();card.id=stable;card.customer=e.customer||'';card.site=e.site||'';card.date=e.date||'';card.technicians=e.technician||'';
+      card=jcBlank();card.id=stable;card.customer=e.customer||'';card.site=e.site||'';card.date=e.date||'';card.technicians=calBookingTechnicians_(e);
       var type=JC_TYPES.find(function(t){return t.id===e.jobType||t.name===e.jobType;});card.types=type?[type.id]:[];card.calendarEventId=e.id;
       return jcSaveLocal_(card,true).then(function(saved){
         if(!saved)throw new Error('Could not save the linked Job Card.');
