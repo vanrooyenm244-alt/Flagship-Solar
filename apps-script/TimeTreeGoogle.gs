@@ -25,7 +25,7 @@ function ttGoogleResource_(e,companies){
   });
   if(rec.length>100)throw Error('Too many recurrence rules');
   var body={summary:'['+companies.join(' / ')+'] '+String(e.customer||'(Untitled booking)'),
-    location:String(e.site||''),description:[String(e.notes||''),e.technician?'Assigned: '+e.technician:'',e.jobType?'Type: '+e.jobType:'','Source: '+e.sourceUrl].filter(Boolean).join('\n\n'),
+    location:String(e.site||''),description:[String(e.notes||''),e.jobType?'TimeTree label: '+e.jobType:'',e.technician?'TimeTree members: '+e.technician:'','Source: '+e.sourceUrl].filter(Boolean).join('\n\n'),
     start:allDay?{date:e.date}:{dateTime:new Date(start).toISOString(),timeZone:e.timeZone||'Africa/Johannesburg'},
     end:allDay?{date:workGoogleNextDay_(e.endDate||e.date)}:{dateTime:new Date(end>start?end:start+60000).toISOString(),timeZone:e.timeZone||'Africa/Johannesburg'},
     recurrence:rec,reminders:{useDefault:false,overrides:[]},visibility:'default',
@@ -109,12 +109,12 @@ function ttGoogleSyncBatch_(deadline){
     var pending=[];
     source.getRange(2,1,source.getLastRow()-1,3).getValues().forEach(function(r,i){
       if(!r[0])return;var old=previous.get(String(r[0])),state=old&&old.data[2];
-      if(old&&String(old.data[1])===String(r[2])&&(state==='DEFERRED'?old.data[6]===snapshot:state==='ERROR'?Date.now()-Number(old.data[4])<3600000:true))return;
+      if(old&&String(old.data[1])===String(r[2])+':v2'&&(state==='DEFERRED'?old.data[6]===snapshot:state==='ERROR'?Date.now()-Number(old.data[4])<3600000:true))return;
       pending.push({row:i+2,id:String(r[0]),updated:Number(r[1])||0,digest:String(r[2]),old:old});
     });
     pending.sort(function(a,b){return b.updated-a.updated||b.row-a.row;});
     var counts={ok:true,processed:0,synced:0,review:0,deferred:0,skipped:0,cancelled:0,errors:0,pending:pending.length};
-    for(var i=0;i<pending.length&&i<40&&counts.synced+counts.cancelled<10&&Date.now()<deadline;i++){
+    for(var i=0;i<pending.length&&i<60&&counts.synced+counts.cancelled<20&&Date.now()<deadline;i++){
       var x=pending[i],r=source.getRange(x.row,1,1,4).getValues()[0],result;
       if(r[0]!==x.id||String(r[2])!==x.digest)continue; // Source changed while this batch was queued.
       try{var e=JSON.parse(r[3]),old=x.old&&x.old.data,managed=!!(old&&(old[7]===true||old[7]==='true'||['SYNCED','CANCELLED'].indexOf(old[2])>=0));var perSource=props.getProperty('TT_SOURCE_LAST_READ_'+e.sourceCalendarId)||snapshot;result=ttGooglePublish_(e,perSource,managed,!!(old&&['ERROR','SYNCED','CANCELLED','REVIEW'].indexOf(old[2])>=0));}
@@ -122,7 +122,7 @@ function ttGoogleSyncBatch_(deadline){
       // Keep evidence of previously managed copies if a later change fails.
       if(x.old&&x.old.data[3]&&['DEFERRED','ERROR','REVIEW'].indexOf(result.state)>=0&&!result.id)result.id=x.old.data[3];
       var wasManaged=!!(x.old&&(x.old.data[7]===true||x.old.data[7]==='true'||['SYNCED','CANCELLED'].indexOf(x.old.data[2])>=0));
-      var values=[x.id,x.digest,result.state,result.id||'',Date.now(),result.reason||'',snapshot,wasManaged||result.state==='SYNCED'||result.state==='CANCELLED'];
+      var values=[x.id,x.digest+':v2',result.state,result.id||'',Date.now(),result.reason||'',snapshot,wasManaged||result.state==='SYNCED'||result.state==='CANCELLED'];
       if(x.old)ledger.getRange(x.old.row,1,1,8).setValues([values]);else ledger.appendRow(values);
       counts.processed++;counts.pending--;
       var key={SYNCED:'synced',REVIEW:'review',DEFERRED:'deferred',SKIPPED:'skipped',CANCELLED:'cancelled',ERROR:'errors'}[result.state];counts[key]++;

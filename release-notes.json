@@ -1,7 +1,8 @@
 {
-  "version": "flagship-ops-v181-linked-job-cards",
+  "version": "flagship-ops-v182-booking-technicians",
   "date": "2026-12-17",
   "changes": [
+    "TimeTree-linked Job Cards use the actual technician person label, not the TimeTree calendar member or creator. A department-only booking leaves the technician blank unless a recognized staff member is listed. Google mirror descriptions distinguish TimeTree labels from members and continue in bounded batches.",
     "Open or create a linked Job Card directly from a TimeTree or Google Calendar booking, reuse existing cards after refresh, and use dedicated validated Job Cards and Proposals workbooks instead of the oversized legacy workbook.",
     "TimeTree source records use the dedicated Calendar workbook. Admins can check source health, refresh TimeTree, and start a safe incremental Google Calendar sync with stable source IDs. Historical source rows remain preserved.",
     "Calendar edit preserves the previous technician selection; a temporary server-lock timeout is retried once without creating a second booking.",
