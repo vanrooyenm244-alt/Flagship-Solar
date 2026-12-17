@@ -106,7 +106,53 @@ function stockRows_() {
       by: String(v[i][9] || '')
     });
   }
-  return out;
+  return stockDisplayRows_(out);
+}
+// Presentation metadata never changes stock keys, quantities, or count history.
+function stockDisplayRows_(rows){
+  var sh=flagshipStockSpreadsheet_().getSheetByName('Stock_Item_Display'),m=Object.create(null);
+  if(sh&&sh.getLastRow()>1)sh.getRange(2,1,sh.getLastRow()-1,3).getValues().forEach(function(r){
+    var n=String(r[1]||'').trim(),o=Number(r[2]);if(r[0]&&n&&r[2]!==''&&isFinite(o)&&o>=0)m[String(r[0])]=[n,o];
+  });
+  rows.forEach(function(r,i){
+    var k=r.item.trim().toLowerCase(),x=m[r.item];
+    r.description=x?x[0]:k==='roof screws'?'Tek Screws':k==='roof screws wood'?'Roof Screws Wood':r.item;
+    if(k==='roof screws wood')r.category='Roof Structure';
+    r.displayOrder=x?x[1]:rows.length+i;
+  });
+  rows.sort(function(a,b){return a.displayOrder-b.displayOrder||a.row-b.row;});
+  var a=rows.findIndex(function(r){return r.item.toLowerCase()==='roof screws';});
+  var b=rows.findIndex(function(r){return r.item.toLowerCase()==='roof screws wood';});
+  if(a>=0&&b>=0&&!m[rows[b].item]){
+    var w=rows.splice(b,1)[0];a=rows.findIndex(function(r){return r.item.toLowerCase()==='roof screws';});rows.splice(a+1,0,w);
+  }
+  rows.forEach(function(r,i){r.displayOrder=i;});
+  return rows;
+}
+function stockDisplayRevision_(rows){
+  return JSON.stringify(rows.map(function(r){return [r.item,r.description];}));
+}
+// The legacy POST router holds the script lock for the entire request.
+function stockDisplaySave_(user,items,revision){
+  if(!permissionAllowed_(user,'Flagship Solar','stock.manage'))throw Error('Permission denied');
+  var rows=stockRows_(),keys=Object.create(null),names=Object.create(null);
+  if(revision!==stockDisplayRevision_(rows))throw Error('Stock list or descriptions changed; close the editor and refresh first.');
+  rows.forEach(function(r){keys[r.item]=true;});
+  if(!Array.isArray(items)||items.length!==rows.length)throw Error('Stock list changed; refresh first');
+  var values=items.map(function(r,i){
+    if(!r||typeof r.item!=='string'||typeof r.description!=='string')throw Error('Invalid item');
+    var k=r.item,n=r.description.trim(),lower=n.toLowerCase();
+    if(!keys[k]||!n||n.length>200||/^[=+@-]/.test(n)||names[lower])throw Error('Invalid or duplicate description: '+n);
+    delete keys[k];names[lower]=true;return [k,n,i];
+  });
+  var ss=flagshipStockSpreadsheet_(),sh=ss.getSheetByName('Stock_Item_Display')||ss.insertSheet('Stock_Item_Display');
+  var old=sh.getLastRow();
+  if(sh.getMaxRows()<values.length+1)sh.insertRowsAfter(sh.getMaxRows(),values.length+1-sh.getMaxRows());
+  // A single write includes blank padding for any removed metadata rows.
+  var data=[['Original Item Key','Description','Display Order']].concat(values);
+  while(data.length<old)data.push(['','','']);
+  sh.getRange(1,1,data.length,3).setValues(data);
+  return {saved:values.length};
 }
 
 /* ================= writing ================= */
@@ -228,13 +274,15 @@ function stockGet_(p, body) {
   if(p.action==='stockReport'){auth_(body);return out_({ok:true,report:stockDailyReport_(p.date)});}
   if (p.action === 'stock') {
     auth_(body);                       // any active user, workers included
-    return out_({ ok: true, stock: stockRows_(), places: STOCK_PLACES,
-                  categories: STOCK_CATS });
+    var rows=stockRows_();
+    return out_({ ok: true, stock: rows, places: STOCK_PLACES,
+                  categories: STOCK_CATS, displayRevision:stockDisplayRevision_(rows) });
   }
   return null;
 }
 
 function stockPost_(body) {
+  if(body.action==='stockDisplaySave'){var u=auth_(body);return out_({ok:true,result:stockDisplaySave_(u,body.items,body.revision)});}
   if (body.action === 'stockCount') {
     var u = auth_(body);
     var res = stockSave_(u, String(body.place || ''), body.counts || {});
