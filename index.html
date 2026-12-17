@@ -1036,9 +1036,10 @@ table.page{border-collapse:collapse}
     <div id="stAdminTools" style="display:none;margin:0 0 12px">
       <button class="btn" type="button" id="stAddItem" style="width:100%">
         + Add New Item
-      </button>
+      </button><button class="btn ghost" type="button" id="stManageItems" style="width:100%">Manage Stock Items</button>
     </div>
 
+    <div id="stManagePanel"></div>
     <div id="stBody" class="hidden">
       <input class="search" id="stQ" placeholder="Type to find an item" autocomplete="off">
       <div class="cats" id="stCats"></div>
@@ -5538,7 +5539,7 @@ function renderStock(){
   var list=ST.items.filter(function(it){
     if(ST.cat && it.category!==ST.cat) return false;
     if(!w.length) return true;
-    var hay=(it.item+' '+it.category+' '+it.unit).toLowerCase();
+    var hay=(it.item+' '+(it.description||'')+' '+it.category+' '+it.unit).toLowerCase();
     for(var i=0;i<w.length;i++) if(hay.indexOf(w[i])<0) return false;
     return true;
   });
@@ -5549,7 +5550,7 @@ function renderStock(){
     var typed=ST.counts[it.item];
     row.className='strow'+(typed!==undefined?' done':'');
     var was=Number(it[ST.place])||0;
-    row.innerHTML='<div class="n"><b>'+esc(it.item)+'</b>'+
+    row.innerHTML='<div class="n"><b>'+esc(it.description||it.item)+'</b>'+
       '<span>'+esc(it.unit||'each')+(was?' \u00b7 <span class="was">'+was+' last count</span>':'')+'</span></div>'+
       '<input type="number" min="0" step="1" inputmode="numeric" value="'+
         (typed!==undefined?typed:'')+'" placeholder="'+was+'">';
@@ -6439,6 +6440,21 @@ function stockSaveItem_(){
     });
 }
 
+document.getElementById('stManageItems').addEventListener('click',function(){
+  if(!hasPermission_('stock.manage')||ST.company!=='Flagship Solar'){alert('Available for Flagship Solar stock managers only.');return;}
+  var panel=document.getElementById('stManagePanel'),items=ST.items.map(function(r){return {item:r.item,description:r.description||r.item};});
+  if(!items.length){alert('Load stock first.');return;}
+  function draw(){
+    panel.innerHTML='<h3>Manage Stock Items</h3><p>Change descriptions and display order. Counts remain unchanged.</p>';
+    items.forEach(function(r,i){
+      var row=document.createElement('div');row.className='row';
+      var input=document.createElement('input');input.value=r.description;input.setAttribute('aria-label','Item description');input.oninput=function(){r.description=input.value;};row.appendChild(input);
+      [-1,1].forEach(function(d){var b=document.createElement('button');b.type='button';b.textContent=d<0?'↑':'↓';b.disabled=i+d<0||i+d>=items.length;b.onclick=function(){var x=items[i+d];items[i+d]=items[i];items[i]=x;draw();};row.appendChild(b);});panel.appendChild(row);
+    });
+    var save=document.createElement('button');save.className='btn';save.textContent='Save changes';save.onclick=function(){if(ST.company!=='Flagship Solar'||!hasPermission_('stock.manage'))return;save.disabled=true;api({action:'stockDisplaySave',items:items}).then(function(){panel.innerHTML='';loadStock();}).catch(function(e){alert(e.message||e);save.disabled=false;});};panel.appendChild(save);
+    var cancel=document.createElement('button');cancel.textContent='Cancel';cancel.onclick=function(){panel.innerHTML='';};panel.appendChild(cancel);
+  }draw();
+});
 var stAddBtn=document.getElementById('stAddItem');
 if(stAddBtn){
   stAddBtn.addEventListener('click',function(){ stockForm_(); });
