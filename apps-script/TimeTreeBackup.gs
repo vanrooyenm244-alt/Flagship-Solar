@@ -22,7 +22,9 @@ function ttBackupMirror_(deadline){
   var sources=['TimeTreeEvents','TimeTreeHistory','TimeTreeSourceArchive','ScheduledJobs'].map(function(name){
     return {book:ss,tab:name,key:name};
   });
-  sources.push({book:flagshipCalendarSpreadsheet_(),tab:'ScheduledJobs',key:'FlagshipScheduledJobs'});
+  var calendar=flagshipCalendarSpreadsheet_();
+  sources.push({book:calendar,tab:'ScheduledJobs',key:'FlagshipScheduledJobs'});
+  ['TimeTreeEvents','TimeTreeHistory','TimeTreeSourceArchive','CalendarNotifications','TimeTreeGoogleSync'].forEach(function(name){sources.push({book:calendar,tab:name,key:'Calendar_'+name});});
   sources.forEach(function(source){
     var name=source.key,sh=source.book.getSheetByName(source.tab);if(!sh||sh.getLastRow()<2||Date.now()>deadline)return;
     var last=sh.getLastRow(),width=sh.getLastColumn(),key='TT_BACKUP_ROW_'+name,row=Math.max(2,Number(p.getProperty(key)||2));
@@ -61,7 +63,7 @@ function ttBackupImageUrl_(key){
 function ttBackupActivities_(deadline){
   var p=PropertiesService.getScriptProperties();
   if(Number(p.getProperty('TIMETREE_AUTH_RETRY_AFTER')||0)>Date.now())return {paused:true};
-  var sh=SpreadsheetApp.getActiveSpreadsheet().getSheetByName('TimeTreeEvents');
+  var sh=typeof ttEventSheet_==='function'?ttEventSheet_():SpreadsheetApp.getActiveSpreadsheet().getSheetByName('TimeTreeEvents');
   if(!sh||sh.getLastRow()<2)return {events:0};
   var last=sh.getLastRow(),row=Math.max(2,Number(p.getProperty('TT_BACKUP_ACTIVITY_ROW')||2));if(row>last)row=2;
   var folder=ttBackupFolder_('Activities and attachments'),processed=0,skipped=0;
@@ -150,9 +152,12 @@ function ttBackupActivitiesBatch_(deadline){
 function timeTreeBackupTick(){
   var p=PropertiesService.getScriptProperties(),started=Date.now(),status={at:new Date().toISOString(),fullSourceBackup:false};
   // Always preserve existing mirror data, even while TimeTree login is unavailable.
-  var lock=LockService.getScriptLock();if(!lock.tryLock(1000))return {busy:true};
-  try{status.rowsBackedUp=ttBackupMirror_(started+90000);}catch(err){status.driveError=String(err.message||err);}
-  finally{lock.releaseLock();}
+  if(typeof ttGoogleSyncBatch_==='function')try{status.google=ttGoogleSyncBatch_(Math.min(started+45000,Date.now()+35000));}catch(err){status.googleError=String(err.message||err);}
+  if(typeof ttGoogleIndexBatch_==='function')try{status.readIndex=ttGoogleIndexBatch_(Date.now()+15000);}catch(err){status.indexError=String(err.message||err);}
+  try{
+    if(typeof ttGoogleLease_==='function')status.rowsBackedUp=ttGoogleLease_('MIRROR_BACKUP',Date.now()+90000,function(){return ttBackupMirror_(Date.now()+90000);});
+    else{var lock=LockService.getScriptLock();if(!lock.tryLock(1000))return {busy:true};try{status.rowsBackedUp=ttBackupMirror_(started+90000);}finally{lock.releaseLock();}}
+  }catch(err){status.driveError=String(err.message||err);}
   if(!p.getProperty('TT_BACKUP_LAST_SYNC_AT')||Date.now()-Number(p.getProperty('TT_BACKUP_LAST_SYNC_AT'))>=240000){
     if(Number(p.getProperty('TIMETREE_AUTH_RETRY_AFTER')||0)>Date.now())status.sync='waiting for sign-in cooldown';
     else try{var sync=timeTreeSyncScheduled();status.sync=sync&&sync.busy?'busy':'ok';if(!sync||!sync.busy)p.setProperty('TT_BACKUP_LAST_SYNC_AT',String(Date.now()));}catch(err){status.syncError=String(err.message||err);}

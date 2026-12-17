@@ -77,3 +77,77 @@ test('failed reconciliation does not postpone the next full recovery attempt',()
  assert.throws(()=>b.c.timeTreeSyncScheduled(),/HTTP 503/);
  assert.equal(props.getProperty('TT_LAST_FULL_RECONCILE_AT'),'1');
 });
+
+// TimeTree -> Google integration checks; executed by the existing Calendar CI workflow.
+;(function(){
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),crypto=require('node:crypto');
+function harness(){
+ const events=new Map(),calls=[],props=new Map(),c={Date,JSON,Math,Error,String,Number,Map,encodeURIComponent,console,Utilities:{DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'utf8'},computeDigest:(a,s)=>Array.from(crypto.createHash('sha256').update(String(s)).digest()),getUuid:()=> 'lease'},PropertiesService:{getScriptProperties:()=>({getProperty:k=>props.get(k)||null,setProperty:(k,v)=>props.set(k,v),deleteProperty:k=>props.delete(k)})},LockService:{getScriptLock:()=>({tryLock:()=>true,releaseLock(){}})},auth_:()=>({role:'Admin'}),permissionAllowed_:()=>true,ttCalendarWindow_:()=>null,jobCardAssigned_:()=>false};
+ vm.createContext(c);for(const file of ['TimeTree','GoogleCalendar','TimeTreeGoogle'])vm.runInContext(fs.readFileSync('apps-script/'+file+'.gs','utf8'),c);
+ let etag=0;c.workGoogleRequest_=(method,path,body,match)=>{calls.push({method,path,body,match});const id=decodeURIComponent(path.split('/events/')[1]?.split('?')[0]||'');const err=code=>{let e=Error('HTTP '+code);e.googleCode=code;throw e;};
+ if(method==='get'&&path.startsWith('/events?'))return {items:[...events.values()]};
+ if(method==='get'){if(!events.has(id))err(404);return events.get(id);}
+ if(method==='post'){if(events.has(body.id))err(409);const e={...body,etag:'v'+(++etag)};events.set(body.id,e);return e;}
+ if(method==='patch'){assert.equal(match,events.get(id).etag);const e={...events.get(id),...body,etag:'v'+(++etag)};events.set(id,e);return e;}
+ throw Error('Unknown request '+method+' '+path);};
+ c.ttEventRecord_=()=>null;c.ttCalendarWindow_=()=>null;c.workCalendarCompany_=()=> 'Flagship Solar';
+ return {c,events,calls,props};
+}
+const snapshot=new Date().toISOString(),date='2026-12-29',startAt=Date.parse(date+'T08:00:00Z'),base={id:'tt:63108444:qa-event',source:'timetree',sourceCalendarId:'63108444',sourceEventId:'qa-event',targets:['Flagship Solar','Hi Service'],jobType:'Flagship Electric',customer:'Synthetic QA',site:'Internal test',notes:'No visit',technician:'Michael',date,endDate:date,startAt,endAt:startAt+3600000,timeZone:'Africa/Johannesburg',sourceUpdatedAt:123,sourceUrl:'https://timetreeapp.com/calendars/test/events/qa-event',status:'SCHEDULED',recurrences:[]};
+test('TimeTree source ID is stable across retries and date changes; existing Google event is updated, never duplicated',()=>{
+ const {c,events,calls}=harness(),first=c.ttGooglePublish_(base,snapshot,false);
+ assert.equal(first.state,'SYNCED');assert.equal(events.size,1);assert.equal(events.get(first.id).reminders.overrides.length,0);assert.match(events.get(first.id).summary,/Flagship Solar/);
+ assert.equal(c.ttGooglePublish_(base,snapshot,true).reason,'Unchanged');
+ const updated=c.ttGooglePublish_({...base,sourceUpdatedAt:124,customer:'Edited QA',startAt:startAt+3600000,endAt:startAt+7200000},snapshot,true);
+ assert.equal(updated.id,first.id);assert.equal(events.size,1);assert.match(events.get(first.id).summary,/Edited QA/);assert.equal(calls.filter(r=>r.method==='post').length,1);assert.equal(calls.filter(r=>r.method==='patch').length,1);
+});
+test('dual-company TimeTree booking becomes one Google event; unapproved personal tags are not published',()=>{
+ const {c,events,calls}=harness(),e={...base,jobType:'Jacobus',notes:'Gas regulator'};
+ assert.equal(c.ttGooglePublish_(e,snapshot,false).state,'SYNCED');assert.equal(events.size,1);assert.match([...events.values()][0].summary,/Flagship Solar \/ Hi Service/);
+ assert.equal(c.ttGooglePublish_({...base,id:'tt:63108444:private',jobType:'Personal'},snapshot,false).state,'SKIPPED');assert.equal(events.size,1);
+});
+test('explicit source cancellation cancels only its managed event; missing source rows never cause deletes',()=>{
+ const {c,events}=harness(),first=c.ttGooglePublish_(base,snapshot,false);
+ const other={...events.get(first.id),id:'unrelated',extendedProperties:{private:{company:'Flagship Solar'}}};events.set(other.id,other);
+ assert.equal(c.ttGooglePublish_({...base,status:'ARCHIVED'},snapshot,true).state,'CANCELLED');assert.equal(events.get(first.id).status,'cancelled');assert.notEqual(events.get(other.id).status,'cancelled');
+ assert.equal(c.ttGooglePublish_(base,snapshot,true).state,'REVIEW');assert.equal(events.size,2);
+});
+test('exact pre-existing Google match is flagged, not duplicated or altered; unrelated deterministic ID collision is untouched',()=>{
+ const {c,events,calls}=harness(),resource=c.ttGoogleResource_(base,['Flagship Solar']);resource.extendedProperties={private:{company:'Flagship Solar'}};events.set('existing',{...resource,id:'existing',etag:'old'});
+ assert.equal(c.ttGooglePublish_(base,snapshot,false).state,'REVIEW');assert.equal(events.size,1);assert.equal(calls.filter(x=>x.method!=='get').length,0);
+ events.set(c.workGoogleId_('TimeTree',base.id),{...resource,etag:'other'});assert.equal(c.ttGooglePublish_(base,snapshot,false).state,'REVIEW');
+});
+test('stale TimeTree source prevents future/recurring booking exports while allowing approved historical snapshot records',()=>{
+ const {c,events,calls}=harness(),old='2026-11-09T00:00:00Z';
+ assert.equal(c.ttGooglePublish_(base,old,false).state,'DEFERRED');assert.equal(calls.length,0);
+ const e={...base,date:'2026-11-01',endDate:'2026-11-01',startAt:Date.parse('2026-11-01T08:00:00Z'),endAt:Date.parse('2026-11-01T09:00:00Z')};
+ assert.equal(c.ttGooglePublish_(e,old,false).state,'SYNCED');
+ assert.equal(c.ttGooglePublish_({...e,id:'tt:63108444:series',recurrences:['RRULE:FREQ=DAILY']},old,false).state,'DEFERRED');
+});
+test('all-day inclusive dates and recurrence exceptions convert correctly; unmatched recurring exception is withheld',()=>{
+ const {c}=harness(),allDay={...base,allDay:true,endDate:'2026-12-30',recurrences:['RRULE:FREQ=WEEKLY','EXDATE:20261229T000000Z']};
+ const r=c.ttGoogleResource_(allDay,['Flagship Solar']);assert.equal(r.end.date,'2026-12-31');assert.equal(r.recurrence[1],'EXDATE;VALUE=DATE:20261229');
+ c.ttEventRecord_=()=>({...base,recurrences:['RRULE:FREQ=WEEKLY']});
+ assert.equal(c.ttGooglePublish_({...base,recurringUuid:'series'},snapshot,false).state,'REVIEW');
+ c.ttEventRecord_=()=>allDay;assert.equal(c.ttGoogleOverrideSafe_({...base,recurringUuid:'series'}),true);
+});
+test('managed Google copies are not shown twice in the app and cannot be edited or cancelled through native booking API',()=>{
+ const {c,events}=harness(),first=c.ttGooglePublish_(base,snapshot,false);
+ assert.equal(c.workGoogleList_({role:'Admin'},'Flagship Solar',{}).length,0);
+ assert.equal(c.workGoogleFind_({role:'Admin'},'Flagship Solar','gcal:'+first.id),null);
+ assert.throws(()=>c.workGoogleCancel_({googleEventId:first.id,googleEtag:events.get(first.id).etag}),/TimeTree/);
+ const native={...base,id:'gcal:'+first.id,company:'Flagship Solar',date,endDate:date,startTime:'10:00',endTime:'11:00',assignedUsernames:['mj'],recurrences:[]};
+ assert.throws(()=>c.workGoogleSave_(native,{googleEventId:first.id,googleEtag:events.get(first.id).etag}),/TimeTree/);
+});
+test('sync admin routes fail closed for non-admin users',()=>{
+ const {c}=harness();c.auth_=()=>({role:'Worker'});
+ assert.throws(()=>c.ttGoogleAdminAction_({action:'timeTreeGoogleSync'}),/Administrator/);assert.throws(()=>c.ttGoogleAdminStatus_({}),/Administrator/);
+});
+test('automatic publisher cannot run before an administrator enables it',()=>{
+ const {c,calls}=harness();assert.equal(c.ttGoogleSyncBatch_(Date.now()+1000).disabled,true);assert.equal(calls.length,0);
+});
+test('new script and shared calendar client parse, and both admin actions are routed',()=>{
+ new vm.Script(fs.readFileSync('app-calendar-tools.js','utf8'));new vm.Script(fs.readFileSync('apps-script/TimeTreeGoogle.gs','utf8'));const routes=fs.readFileSync('apps-script/AttendanceRoutes.gs','utf8');assert.match(routes,/timeTreeGoogleReadSource/);assert.match(routes,/timeTreeGoogleSync/);assert.match(routes,/timeTreeGoogleStatus/);
+});
+
+})();

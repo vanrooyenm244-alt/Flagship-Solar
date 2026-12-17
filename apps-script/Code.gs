@@ -1567,7 +1567,7 @@ function jobCardSaveLocked_(body){
   if(String(body.company||'')==='Hi Service'){
     if(j.company!=='Hi Service'||!/^hi:tt:[0-9]+:[A-Za-z0-9_-]+$/.test(id)||j.sourceBookingId!==id.slice(3))
       throw new Error('Invalid Hi Service Job Card company or booking identity.');
-    var sourceSheet=SpreadsheetApp.getActiveSpreadsheet().getSheetByName('TimeTreeEvents');
+    var sourceSheet=typeof ttEventSheet_==='function'?ttEventSheet_():SpreadsheetApp.getActiveSpreadsheet().getSheetByName('TimeTreeEvents');
     if(!sourceSheet||sourceSheet.getLastRow()<2)throw new Error('TimeTree booking import unavailable.');
     var sourceRows=sourceSheet.getRange(2,1,sourceSheet.getLastRow()-1,5).getValues(),source=null;
     sourceRows.some(function(r){if(String(r[0])!==j.sourceBookingId)return false;source=JSON.parse(String(r[3]||'{}'));return true;});

@@ -24,7 +24,7 @@ function hiTimeTreePhotos_(body) {
   var id=String(body.bookingId||'');
   var m=/^tt:(\d+):([A-Za-z0-9_-]+)$/.exec(id);
   if(!m)throw Error('Invalid TimeTree booking ID');
-  var sh=SpreadsheetApp.getActiveSpreadsheet().getSheetByName('TimeTreeEvents');
+  var sh=typeof ttEventSheet_==='function'?ttEventSheet_():SpreadsheetApp.getActiveSpreadsheet().getSheetByName('TimeTreeEvents');
   if(!sh||sh.getLastRow()<2)throw Error('No mirrored bookings');
   var source=null;
   var found=sh.getRange(2,1,sh.getLastRow()-1,1).createTextFinder(id).matchEntireCell(true).useRegularExpression(false).findNext();

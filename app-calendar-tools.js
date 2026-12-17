@@ -16,6 +16,33 @@
  host.addEventListener('click',function(event){var day=event.target.closest&&event.target.closest('[data-cal-day]');if(day)selectedDay=day.getAttribute('data-cal-day');});
  add.onclick=function(){if(bridge.allowed())bridge.newOnDay(selectedDay);};
  check.onclick=async function(){check.disabled=true;status.textContent='Checking Google Calendar…';try{var r=await bridge.read({action:'googleCalendarStatus',company:bridge.company});if(r.ok===false)throw Error(r.error||'Connection failed');status.textContent='Connected to '+r.calendarId+' · '+(r.name||'Google Calendar');}catch(e){status.textContent=String(e.message||e);}finally{check.disabled=false;}};
+ // Available only to an authenticated administrator; the server independently
+ // enforces the same permission on every action.
+ if(typeof bridge.isAdmin==='function'){
+   var syncPanel=document.createElement('section');syncPanel.className='cal-toolbar';syncPanel.hidden=true;
+   var syncStatus=document.createElement('p');syncStatus.setAttribute('role','status');syncStatus.style.cssText='white-space:pre-wrap;width:100%;';
+   var syncButtons=[];
+   function syncButton(label,fn){var b=document.createElement('button');b.type='button';b.className='btn';b.textContent=label;b.onclick=async function(){if(!bridge.isAdmin())return;syncButtons.forEach(function(x){x.disabled=true;});try{await fn();}catch(e){syncStatus.textContent=String(e.message||e);}finally{syncButtons.forEach(function(x){x.disabled=false;});}};syncButtons.push(b);syncPanel.append(b);return b;}
+   function stamp(v){return v?new Date(v).toLocaleString('en-ZA',{timeZone:'Africa/Johannesburg'}):'not yet recorded';}
+   async function refreshSync_(result){
+     var r=await bridge.read({action:'timeTreeGoogleStatus',company:bridge.company});
+     if(r.ok===false)throw Error(r.error||'Unable to read sync status');
+     var states=r.states||{},checked=Object.keys(states).reduce(function(n,k){return n+Number(states[k]||0);},0);
+     var lines=['TimeTree last read: '+stamp(r.sourceLastImport),'Source: '+r.sourceStatus,
+       'Google Calendar: '+r.calendarId+' · '+(r.enabled?'automatic publishing enabled':'publishing not enabled')+' · '+(r.timerActive?'5-minute timer active':'timer not installed'),
+       'Source records: '+r.sourceRows+' · checked: '+checked+' · synced: '+(states.SYNCED||0)+' · review: '+(states.REVIEW||0)+' · deferred: '+(states.DEFERRED||0)+' · errors: '+(states.ERROR||0),
+       'Calendar read index: '+(r.indexReady?'ready':'building')];
+     if(r.sourceRetryAfter>Date.now())lines.push('TimeTree sign-in retry paused until '+stamp(r.sourceRetryAfter));
+     if(result)lines.unshift(result);
+     syncStatus.textContent=lines.join('\n');
+   }
+   syncButton('TimeTree sync status',async function(){syncStatus.textContent='Checking TimeTree sync…';await refreshSync_();});
+   syncButton('Read TimeTree now',async function(){syncStatus.textContent='Reading TimeTree source… existing bookings are retained if it fails.';var r=await bridge.request({action:'timeTreeGoogleReadSource',company:bridge.company}),source=r.source||{};await refreshSync_(source.error?'Source read failed: '+source.error:source.paused?'TimeTree sign-in is in cooldown.':source.busy?'Source read busy; try later.':'TimeTree read completed; '+(source.changed||0)+' changes.');});
+   syncButton('Sync TimeTree to Google',async function(){syncStatus.textContent='Checking approved bookings and publishing a bounded batch…';var r=await bridge.request({action:'timeTreeGoogleSync',company:bridge.company}),b=r.batch||{};await refreshSync_(b.busy?'Another sync is active.':'Batch: '+(b.synced||0)+' synced, '+(b.processed||0)+' checked, '+(b.pending||0)+' still queued.');});
+   syncPanel.append(syncStatus);host.append(syncPanel);
+   function showSyncPanel_(){syncPanel.hidden=!bridge.isAdmin();syncPanel.style.display=syncPanel.hidden?'none':'';if(syncPanel.hidden)syncStatus.textContent='';}
+   root.addEventListener('app-session-ready',showSyncPanel_);root.addEventListener('load',showSyncPanel_);showSyncPanel_();
+ }
  function button(label,action){var b=document.createElement('button');b.type='button';b.className='btn';b.textContent=label;b.onclick=action;actions.append(b);return b;}
  root.AppCalendarTools={open:function(event){
    detail.hidden=false;title.textContent=event.customer||event.title||'Booking';text.textContent=TimeTreeCalendar.details(event);actions.replaceChildren();
