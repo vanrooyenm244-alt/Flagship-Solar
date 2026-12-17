@@ -27,3 +27,29 @@ test('workers cannot see another technician booking from Google',()=>{const {c}=
 test('cancel requires current etag, company permission and changes central event status',()=>{const {c,store}=setup(),saved=c.workGoogleSave_(event,{});c.workCalendarCompany_=()=> 'Hi Service';assert.throws(()=>c.workGoogleCancel_(saved),/another company/);c.workCalendarCompany_=()=> 'Flagship Solar';c.workGoogleCancel_(saved);assert.equal(store.get(saved.googleEventId).status,'cancelled');});
 test('renderer displays Google multi-day and recurring events with exclusive all-day boundary',()=>{const {c}=setup(),saved=c.workGoogleSave_({...event,allDay:true,endDate:'2026-11-11'},{});vm.runInContext(fs.readFileSync('timetree-calendar.js','utf8'),c);let entries=c.TimeTreeCalendar.entries([saved],'2026-11-09','2026-11-12');assert.deepEqual(Array.from(entries.events,e=>e.displayDate),['2026-11-09','2026-11-10','2026-11-11']);assert.equal(c.TimeTreeCalendar.visible(saved,'Hi Service',{role:'Admin'}),false);});
 test('Google cancellation never resurrects stale mirrored bookings on a successful central read',()=>{const {c}=setup();vm.runInContext(fs.readFileSync('apps-script/WorkCalendar.gs','utf8'),c);c.calendarList_=()=>({ok:true,events:[]});c.workCalendarList_=()=>[{id:event.id,googleEventId:'deleted',company:event.company}];c.workGoogleList_=()=>[];c.PropertiesService={getScriptProperties:()=>({getProperty:()=>null})};c.jobCompletionOverlay_=x=>x;assert.equal(c.workCalendarRead_({action:'calendar'}).events.length,0);});
+
+test('a recurring occurrence with Google native timestamp ID can be found, edited and cancelled without editing its series',()=>{
+ const {c,store}=setup(),id='abc123_20261220T060000Z';
+ const original={...c.workGoogleResource_({...event,recurrences:['RRULE:FREQ=WEEKLY']}),id,recurringEventId:'abc123',etag:'v1'};
+ delete original.recurrence;store.set(id,original);
+ const read=c.workGoogleFind_({role:'Admin'},event.company,'gcal:'+id);
+ assert.equal(read.id,'gcal:'+id);assert.equal(read.seriesAppId,event.id);
+ const changed=c.workGoogleSave_({...event,id:read.id,notes:'One occurrence'},{googleEventId:id,googleEtag:read.googleEtag});
+ assert.equal(changed.notes,'One occurrence');assert.equal(changed.seriesAppId,event.id);assert.equal(store.get(id).recurrence,undefined);
+ c.workCalendarCompany_=()=>event.company;c.workGoogleCancel_(changed);
+ assert.equal(store.get(id).status,'cancelled');
+});
+
+test('Flagship booking save waits for a server acknowledgement before publishing to the local calendar',()=>{
+ const html=fs.readFileSync('index.html','utf8'),listener=html.split("getElementById('calSave').addEventListener")[1].split('/* ============ screens')[0];
+ assert.ok(listener.indexOf("api({action:'scheduleJob'")<listener.indexOf("put('calendar',e)"));
+ assert.match(listener,/Booking not confirmed/);assert.match(listener,/showCalendar\(true\)/);assert.match(listener,/CAL_SEARCH_AT=0/);
+ assert.doesNotMatch(listener,/Job saved on this phone/);
+});
+
+test('cancellation cleans up the canonical local booking identity, not an untrusted request ID',()=>{
+ const {c}=setup(),saved=c.workGoogleSave_(event,{}),cleaned=[];
+ c.workCalendarCompany_=()=>event.company;c.workCalendarCancelLocal_=e=>cleaned.push(e);
+ assert.equal(c.workGoogleCancel_({...saved,eventId:'forged'}).ok,true);
+ assert.equal(cleaned[0].id,event.id);assert.equal(cleaned[0].company,event.company);
+});

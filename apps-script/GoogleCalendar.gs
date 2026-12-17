@@ -20,6 +20,8 @@ function workGoogleRequest_(method,path,data,etag){
 function workGoogleId_(company,id){
   return 'fs'+Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,company+'|'+id,Utilities.Charset.UTF_8).map(function(b){return ('0'+((b+256)%256).toString(16)).slice(-2);}).join('');
 }
+// Expanded recurring instances add a date/time suffix to the base Google ID.
+function workGoogleValidId_(id){return /^[a-v0-9_]+(?:_\d{8}T\d{6}Z)?$/.test(String(id||''));}
 function workGoogleNextDay_(date){return new Date(Date.parse(date+'T00:00:00Z')+86400000).toISOString().slice(0,10);}
 function workGoogleCompany_(event){
   var meta=event.extendedProperties&&event.extendedProperties.private||{};
@@ -32,7 +34,7 @@ function workGoogleFrom_(event){
   function date(value){return value?Utilities.formatDate(new Date(value),'Africa/Johannesburg','yyyy-MM-dd'):'';}
   function time(value){return value?Utilities.formatDate(new Date(value),'Africa/Johannesburg','HH:mm'):'';}
   var instance=!!event.recurringEventId;
-  var out={id:instance?'gcal:'+event.id:meta.appId||'gcal:'+event.id,source:'google',company:workGoogleCompany_(event),googleEventId:event.id,googleEtag:event.etag||'',seriesAppId:meta.appId||'',
+  var out={id:instance?'gcal:'+event.id:meta.appId||'gcal:'+event.id,source:'google',company:workGoogleCompany_(event),googleEventId:event.id,googleEtag:event.etag||'',seriesAppId:meta.appId||(instance?'gcal:'+event.recurringEventId:''),
     customer:String(event.summary||'').replace(/^\[(?:Hi Service|Flagship(?: Solar)?)\]\s*/i,''),site:event.location||'',notes:event.description||'',
     date:allDay?start.date:date(start.dateTime),endDate:allDay&&end.date?new Date(Date.parse(end.date+'T00:00:00Z')-86400000).toISOString().slice(0,10):date(end.dateTime),
     startTime:allDay?'':time(start.dateTime),endTime:allDay?'':time(end.dateTime),startAt:Date.parse(start.dateTime||start.date||''),endAt:Date.parse(end.dateTime||end.date||'')-(allDay?1:0),
@@ -55,7 +57,7 @@ function workGoogleResource_(event){
 }
 function workGoogleSave_(event,input){
   var id=input.googleEventId||workGoogleId_(event.company,event.id),existing=null;
-  if(!/^[a-v0-9_]+$/.test(id))throw Error('Invalid Google event ID');
+  if(!workGoogleValidId_(id))throw Error('Invalid Google event ID');
   try{existing=workGoogleRequest_('get','/events/'+encodeURIComponent(id));}catch(error){if(error.googleCode!==404)throw error;}
   var resource=workGoogleResource_(event);
   if(existing){
@@ -68,6 +70,11 @@ function workGoogleSave_(event,input){
     }
     // Preserve metadata not owned by this application, including other integrations.
     resource.extendedProperties.private=Object.assign({},meta,resource.extendedProperties.private);
+    if(existing.recurringEventId){
+      // This is one occurrence, not a series edit. Keep the series identity.
+      delete resource.recurrence;
+      resource.extendedProperties.private.appId=meta.appId||'gcal:'+existing.recurringEventId;
+    }
     return workGoogleFrom_(workGoogleRequest_('patch','/events/'+encodeURIComponent(id)+'?sendUpdates=none',resource,input.googleEtag));
   }
   if(input.googleEventId||input.googleEtag)throw Error('This booking no longer exists. Refresh before editing.');
@@ -100,7 +107,7 @@ function workGoogleList_(u,company,body){
 }
 function workGoogleFind_(u,company,id){
   var googleId=String(id).indexOf('gcal:')===0?String(id).slice(5):workGoogleId_(company,id);
-  if(!/^[a-v0-9_]+$/.test(googleId))return null;
+  if(!workGoogleValidId_(googleId))return null;
   var item;try{item=workGoogleRequest_('get','/events/'+encodeURIComponent(googleId));}catch(error){if(error.googleCode===404)return null;throw error;}
   if(workGoogleCompany_(item)!==company||item.status==='cancelled')return null;
   var event=workGoogleFrom_(item);
@@ -115,9 +122,14 @@ function workGoogleStatus_(body){
 function workGoogleCancel_(body){
   var company=workCalendarCompany_(body),u=auth_(body,['Admin','Technician']);
   if(!permissionAllowed_(u,company,'calendar.edit'))throw Error('Calendar scheduling permission required');
-  var id=String(body.googleEventId||'');if(!/^[a-v0-9_]+$/.test(id)||!body.googleEtag)throw Error('Refresh the booking before cancelling it.');
+  var id=String(body.googleEventId||'');if(!workGoogleValidId_(id)||!body.googleEtag)throw Error('Refresh the booking before cancelling it.');
   var event=workGoogleRequest_('get','/events/'+encodeURIComponent(id));
   if(workGoogleCompany_(event)!==company)throw Error('Booking belongs to another company.');
   var cancelled=workGoogleRequest_('patch','/events/'+encodeURIComponent(id)+'?sendUpdates=none',{status:'cancelled'},body.googleEtag);
-  log_(u.username,'calendarCancel',id,company,'Google Calendar');return {ok:true,id:body.eventId,googleEventId:id};
+  var result={ok:true,id:body.eventId,googleEventId:id};
+  // Google is authoritative; report a successful cancellation even if cache
+  // housekeeping fails. Never ask the user to cancel the same event twice.
+  try{if(typeof workCalendarCancelLocal_==='function')workCalendarCancelLocal_(workGoogleFrom_(event));}
+  catch(error){result.mirrorWarning='Booking cancelled in Google; local mirror cleanup needs attention: '+String(error.message||error);}
+  log_(u.username,'calendarCancel',id,company,'Google Calendar');return result;
 }

@@ -6,7 +6,7 @@ function backend(){
  const rows=[['ID','Company','Date','Start','End','Technician','Data JSON','Updated','Created By']];
  const scheduled={getLastRow:()=>rows.length,appendRow:r=>rows.push(r),getRange:(r,col,n=1,w=1)=>({getValue:()=>rows[r-1]?.[col-1],getValues:()=>rows.slice(r-1,r-1+n).map(x=>x.slice(col-1,col-1+w)),setNumberFormat(){},setValues(values){values.forEach((x,i)=>{rows[r+i-1]??=[];x.forEach((v,j)=>rows[r+i-1][col+j-1]=v);});},createTextFinder:id=>({matchEntireCell(){return this;},useRegularExpression(){return this;},findNext(){const i=rows.findIndex((x,j)=>j>0&&x[0]===id);return i<0?null:{getRow:()=>i+1};}})})};
  const sheet={getLastRow:()=>jobs.length,getLastColumn:()=>headers.length,getRange:()=>({getDisplayValues:()=>jobs.map(x=>x.slice())})};
- const c={Date,JSON,Math,Error,isFinite,APP_PERMISSION_CATALOG_:{'Hi Service':[]},APP_PERMISSION_ACTIONS_:{},SpreadsheetApp:{openById:()=>({getSheetByName:()=>sheet}),getActiveSpreadsheet:()=>({getSheetByName:()=>scheduled})},LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},auth_:()=>({username:'manager',role:'Admin'}),permissionAllowed_:()=>true,log_:()=>{},ttSheet_:()=>scheduled};
+ const c={Date,JSON,Math,Error,isFinite,APP_PERMISSION_CATALOG_:{'Hi Service':[]},APP_PERMISSION_ACTIONS_:{},SpreadsheetApp:{openById:id=>({getSheetByName:()=>id==='1x3IVqaLVq0MUM_bWs7-Cw-tcmPW-eeHvhNKIzyx3_W8'?scheduled:sheet}),getActiveSpreadsheet:()=>({getSheetByName:()=>scheduled})},LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},auth_:()=>({username:'manager',role:'Admin'}),permissionAllowed_:()=>true,log_:()=>{},ttSheet_:()=>scheduled};
  vm.createContext(c);for(const file of ['WorkCalendar','QuoteJobCalendar'])vm.runInContext(fs.readFileSync('apps-script/'+file+'.gs','utf8'),c);
  c.workCalendarEligibleUsers_=()=>[{username:'manager',name:'Michael',role:'Technician'}];c.workCalendarNotificationSheet_=()=>({});c.workCalendarCancelPending_=()=>{};c.workCalendarQueueNotification_=()=>{};c.workCalendarAppointmentStart_=()=>0;
  return {c,jobs,rows};
@@ -97,4 +97,34 @@ test('Flagship schedules save to the dedicated workbook and supersede matching l
  const bookings=c.workCalendarList_({role:'Admin'},company,{bookingId:event.id});
  assert.equal(bookings.length,1);
  assert.equal(bookings[0].customer,event.customer);
+});
+
+test('both companies use dedicated calendar sheets and validate the notification schema before Google writes',()=>{
+ for(const action of ['scheduleJob','hiScheduleJob']){
+  const {c,rows}=backend();
+  const book={getSheetByName:()=>null},scheduled=c.ttSheet_(),routes=[];
+  c.SpreadsheetApp.openById=()=>book;c.SpreadsheetApp.getActiveSpreadsheet=()=>({getSheetByName:()=>null});
+  c.ttSheet_=(name,headers,destination)=>{assert.equal(destination,book);routes.push(name);return scheduled;};
+  vm.runInContext(fs.readFileSync('apps-script/WorkCalendar.gs','utf8'),c);
+  c.workCalendarEligibleUsers_=()=>[{username:'manager',name:'Michael',role:'Admin'}];
+  c.workCalendarCancelPending_=()=>{};c.workCalendarQueueNotification_=()=>{};c.workCalendarAppointmentStart_=()=>0;
+  c.workGoogleSave_=()=>{assert.deepEqual(routes,['ScheduledJobs','CalendarNotifications']);return {googleEventId:'abc'};};
+  const event={id:'test-routing-123',customer:'QA',date:'2026-12-20',startTime:'08:00',endTime:'09:00',assignedUsernames:['manager']};
+  assert.equal(c.workCalendarSave_({action,event}).ok,true);assert.equal(rows.length,2);
+  let called=false;c.workGoogleSave_=()=>{called=true;};c.ttSheet_=(name)=>{if(name==='CalendarNotifications')throw Error('schema invalid');return scheduled;};
+  assert.throws(()=>c.workCalendarSave_({action,event}),/schema invalid/);assert.equal(called,false);
+ }
+});
+test('notification reads, expiry, cancellation and acknowledgements only affect the intended company in the dedicated workbook',()=>{
+ const {c}=backend();vm.runInContext(fs.readFileSync('apps-script/WorkCalendar.gs','utf8'),c);
+ const now=Date.now(),make=(id,company,user,status)=>[id,company,user,'job_created','shared-booking','title','body',now-100,now+100000,status,now-100,''];
+ const rows=[[],make('f','Flagship Solar','manager','PENDING'),make('h','Hi Service','manager','PENDING'),make('o','Flagship Solar','other','PENDING')];
+ const ns={getLastRow:()=>rows.length,getRange:(r,col,n=1,w=1)=>({getValues:()=>rows.slice(r-1,r-1+n).map(x=>x.slice(col-1,col-1+w)),setValue:v=>{rows[r-1][col-1]=v;},setValues:v=>{v[0].forEach((x,j)=>rows[r-1][col-1+j]=x);}})};
+ c.SpreadsheetApp.openById=()=>({getSheetByName:name=>{assert.equal(name,'CalendarNotifications');return ns;}});
+ c.SpreadsheetApp.getActiveSpreadsheet=()=>{throw Error('legacy workbook is not writable');};
+ assert.deepEqual(Array.from(c.workCalendarNotifications_({action:'calendarNotifications'}).notifications,n=>n.id),['f']);
+ assert.deepEqual(Array.from(c.workCalendarNotifications_({action:'hiCalendarNotifications'}).notifications,n=>n.id),['h']);
+ assert.equal(c.workCalendarNotificationsAck_({action:'calendarNotificationsAck',notificationIds:['f','h','o']}).acknowledged,1);
+ assert.equal(rows[1][9],'DELIVERED');assert.equal(rows[2][9],'PENDING');
+ c.workCalendarCancelPending_(ns,'shared-booking','Hi Service');assert.equal(rows[2][9],'CANCELLED');assert.equal(rows[3][9],'PENDING');
 });

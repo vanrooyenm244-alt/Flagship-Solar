@@ -72,8 +72,13 @@ function workCalendarBookingRow_(sh,id){
   var found=sh.getRange(2,1,sh.getLastRow()-1,1).createTextFinder(id).matchEntireCell(true).useRegularExpression(false).findNext();
   return found?found.getRow():0;
 }
-function workCalendarNotificationSheet_(){
-  return ttSheet_('CalendarNotifications',['ID','Company','Username','Type','Event ID','Title','Body','Run At','Start At','Status','Created At','Delivered At']);
+// Both companies use the same dedicated Calendar workbook; Company remains the
+// authorization and filtering boundary. The legacy workbook is read-only fallback.
+function workCalendarScheduledSheet_(book){
+  return ttSheet_('ScheduledJobs',['ID','Company','Date','Start','End','Technician','Data JSON','Updated','Created By'],book||flagshipCalendarSpreadsheet_());
+}
+function workCalendarNotificationSheet_(book){
+  return ttSheet_('CalendarNotifications',['ID','Company','Username','Type','Event ID','Title','Body','Run At','Start At','Status','Created At','Delivered At'],book||flagshipCalendarSpreadsheet_());
 }
 function workCalendarQueueNotification_(sh,event,username,type,runAt,startAt){
   var title=type==='job_created'?'New job assigned':type==='reminder_30'?'Appointment in 30 minutes':'Appointment in 5 minutes';
@@ -81,10 +86,25 @@ function workCalendarQueueNotification_(sh,event,username,type,runAt,startAt){
   var body=[event.customer,when,event.site,event.jobNo?'Job '+event.jobNo:''].filter(Boolean).join(' · ');
   sh.appendRow([Utilities.getUuid(),event.company,username,type,event.id,title,body,runAt,startAt,'PENDING',Date.now(),'']);
 }
-function workCalendarCancelPending_(sh,eventId){
+function workCalendarCancelPending_(sh,eventId,company){
   var n=sh.getLastRow();if(n<2)return;
   var rows=sh.getRange(2,1,n-1,12).getValues();
-  rows.forEach(function(r,i){if(String(r[4])===String(eventId)&&String(r[9])==='PENDING')sh.getRange(i+2,10).setValue('CANCELLED');});
+  rows.forEach(function(r,i){if(String(r[4])===String(eventId)&&String(r[1])===company&&String(r[9])==='PENDING')sh.getRange(i+2,10).setValue('CANCELLED');});
+}
+// Mark the dedicated mirror as cancelled so an offline fallback cannot
+// resurrect an explicitly cancelled booking; cancel only its own notifications.
+function workCalendarCancelLocal_(event){
+  var lock=LockService.getScriptLock();lock.waitLock(15000);
+  try{
+    var book=flagshipCalendarSpreadsheet_(),sh=workCalendarScheduledSheet_(book),ns=workCalendarNotificationSheet_(book);
+    var row=workCalendarBookingRow_(sh,event.id);
+    if(row&&String(sh.getRange(row,2).getValue())===event.company){
+      var saved=JSON.parse(String(sh.getRange(row,7).getValue()||'{}'));
+      saved.status='ARCHIVED';saved.updatedAt=Date.now();
+      sh.getRange(row,7,1,2).setValues([[JSON.stringify(saved),new Date()]]);
+    }
+    workCalendarCancelPending_(ns,event.id,event.company);
+  }finally{lock.releaseLock();}
 }
 function workCalendarAppointmentStart_(event){
   if(!event.date||!event.startTime)return 0;
@@ -96,11 +116,11 @@ function workCalendarSave_(body){
   var input=quoteJobBindBooking_(body.event||{},company);
   var event=workCalendarEvent_(input,company),lock=LockService.getScriptLock();lock.waitLock(15000);
   try{
-    var flagship=company==='Flagship Solar';
-    var sh=ttSheet_('ScheduledJobs',['ID','Company','Date','Start','End','Technician','Data JSON','Updated','Created By'],
-      flagship?flagshipCalendarSpreadsheet_():undefined);
+    var book=flagshipCalendarSpreadsheet_(),sh=workCalendarScheduledSheet_(book);
+    // Validate both destination schemas before committing an event to Google.
+    var ns=workCalendarNotificationSheet_(book);
     var row=workCalendarBookingRow_(sh,event.id),previousSheet=sh,previousRow=row;
-    if(flagship&&!row){
+    if(!row){
       previousSheet=SpreadsheetApp.getActiveSpreadsheet().getSheetByName('ScheduledJobs');
       previousRow=workCalendarBookingRow_(previousSheet,event.id);
     }
@@ -114,7 +134,7 @@ function workCalendarSave_(body){
     var values=[event.id,company,event.date,event.startTime,event.endTime,event.technician,JSON.stringify(event),now,event.createdBy];
     if(row)sh.getRange(row,1,1,values.length).setValues([values]);else{sh.appendRow(values);row=sh.getLastRow();}
     sh.getRange(row,8).setNumberFormat('dd/MM/yyyy HH:mm:ss');
-    var ns=workCalendarNotificationSheet_();workCalendarCancelPending_(ns,event.id);
+    workCalendarCancelPending_(ns,event.id,company);
     var oldAssigned=previous&&Array.isArray(previous.assignedUsernames)?previous.assignedUsernames.map(String):[];
     var newlyAssigned=event.assignedUsernames.filter(function(id){return !oldAssigned.some(function(old){return old.toLowerCase()===id.toLowerCase();});});
     var startAt=workCalendarAppointmentStart_(event),current=Date.now();
@@ -133,7 +153,7 @@ function workCalendarSave_(body){
 function workCalendarNotifications_(body){
   workCalendarPermissions_();var company=workCalendarCompany_(body),u=auth_(body,['Admin','Technician','Worker']);
   if(!permissionAllowed_(u,company,'calendar.view'))throw Error('Calendar view permission required');
-  var sh=SpreadsheetApp.getActiveSpreadsheet().getSheetByName('CalendarNotifications'),items=[],now=Date.now();
+  var sh=flagshipCalendarSpreadsheet_().getSheetByName('CalendarNotifications'),items=[],now=Date.now();
   if(!sh||sh.getLastRow()<2)return {ok:true,notifications:[]};
   sh.getRange(2,1,sh.getLastRow()-1,12).getValues().forEach(function(r,i){
     if(String(r[1])!==company||String(r[2]).toLowerCase()!==u.username.toLowerCase()||String(r[9])!=='PENDING')return;
@@ -151,7 +171,7 @@ function workCalendarNotificationsAck_(body){
   if(!ids.length)return {ok:true,acknowledged:0};
   if(ids.length>100)throw Error('Too many notification IDs');
   var wanted={};ids.forEach(function(id){wanted[id]=true;});
-  var sh=SpreadsheetApp.getActiveSpreadsheet().getSheetByName('CalendarNotifications'),count=0;
+  var sh=flagshipCalendarSpreadsheet_().getSheetByName('CalendarNotifications'),count=0;
   if(!sh||sh.getLastRow()<2)return {ok:true,acknowledged:0};
   sh.getRange(2,1,sh.getLastRow()-1,12).getValues().forEach(function(r,i){
     if(wanted[String(r[0])]&&String(r[1])===company&&String(r[2]).toLowerCase()===u.username.toLowerCase()&&String(r[9])==='PENDING'){
@@ -162,7 +182,7 @@ function workCalendarNotificationsAck_(body){
 }
 function workCalendarList_(u,company,body){
   var books=[SpreadsheetApp.getActiveSpreadsheet()],records=new Map(),events=[];
-  if(company==='Flagship Solar')books.push(flagshipCalendarSpreadsheet_());
+  books.push(flagshipCalendarSpreadsheet_());
   var window=body.bookingId?{bookingId:String(body.bookingId)}:typeof ttCalendarWindow_==='function'?ttCalendarWindow_(body):null;
   books.forEach(function(book){
     var sh=book.getSheetByName('ScheduledJobs');
@@ -175,6 +195,7 @@ function workCalendarList_(u,company,body){
   });
   records.forEach(function(row){
     var e=JSON.parse(row[6]);
+    if(e.status==='ARCHIVED')return;
     if(window&&!window.bookingId&&!(e.recurrences||[]).length&&((e.endDate||e.date)<window.from||e.date>window.to))return;
     if(u.role==='Worker'&&!jobCardAssigned_(e.technician,u.name))return;
     events.push(e);

@@ -1,5 +1,5 @@
 /* Atomic app shell. Versioned assets keep open pages consistent during updates. */
-const CACHE = 'flagship-ops-v177-stock-item-management';
+const CACHE = 'flagship-ops-v178-calendar-reliability';
 const SHELL = [
   "./app-calendar-tools.js?release=calendar-google-20261109-confirm",
   "./quote-job-calendar.js?release=20261104-step1-query",
@@ -91,5 +91,6 @@ self.addEventListener('fetch',event=>{
   return fetch(event.request,{cache:'no-store'});
  })());
 });
+
 
 
