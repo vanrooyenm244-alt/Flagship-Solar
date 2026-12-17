@@ -1535,7 +1535,19 @@ function xeroItems_(){
 
 
 /* ================= JOB CARDS ================= */
-function jobCardsSheet_(){ return sheet_('JobCards'); }
+// These verified copies are the only writable destinations. Never fall back to
+// the oversized legacy workbook: that could silently fork operational records.
+var OPERATIONAL_BOOK_IDS_={JobCards:'1eC6rqi4OLoF0u4bEqVNscFVDPcmBep3jsb9shb2JtmQ',Proposals:'1Aj-HUZeWoUN6zGy1j64tDafEzjl8dMi6F96_gl9hGN8'};
+function operationalSheet_(name){
+  // Isolated staging builds must not access live operational workbooks.
+  if(typeof rcStagingBoundary_==='function'){rcStagingBoundary_('jobCards');return sheet_(name);}
+  var sh=SpreadsheetApp.openById(OPERATIONAL_BOOK_IDS_[name]).getSheetByName(name),head=SHEETS[name];
+  if(!sh||!head||sh.getLastRow()<1)throw new Error('Configured '+name+' workbook is missing its verified data tab.');
+  var actual=sh.getRange(1,1,1,head.length).getValues()[0];
+  if(head.some(function(h,i){return String(actual[i])!==h;}))throw new Error('Configured '+name+' workbook has an unexpected header.');
+  return sh;
+}
+function jobCardsSheet_(){ return operationalSheet_('JobCards'); }
 function jobCardAssigned_(technicians,name){
   var who=String(name||'').trim().toLowerCase();
   return !!who&&String(technicians||'').toLowerCase().split(/[,;\n]+/).some(function(n){return n.trim()===who;});
@@ -1692,7 +1704,7 @@ function calendarSave_(body){
 }
 
 /* ================= VALUE PROPOSAL SERVER WORKFLOW ================= */
-function proposalSheet_(){ return sheet_('Proposals'); }
+function proposalSheet_(){ return operationalSheet_('Proposals'); }
 function proposalRow_(token){
   var sh=proposalSheet_(), n=sh.getLastRow(); if(n<2) return null;
   var vals=sh.getRange(2,1,n-1,11).getValues();

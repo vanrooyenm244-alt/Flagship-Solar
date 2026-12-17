@@ -1,7 +1,8 @@
 {
-  "version": "flagship-ops-v180-timetree-google-sync",
+  "version": "flagship-ops-v181-linked-job-cards",
   "date": "2026-12-17",
   "changes": [
+    "Open or create a linked Job Card directly from a TimeTree or Google Calendar booking, reuse existing cards after refresh, and use dedicated validated Job Cards and Proposals workbooks instead of the oversized legacy workbook.",
     "TimeTree source records use the dedicated Calendar workbook. Admins can check source health, refresh TimeTree, and start a safe incremental Google Calendar sync with stable source IDs. Historical source rows remain preserved.",
     "Calendar edit preserves the previous technician selection; a temporary server-lock timeout is retried once without creating a second booking.",
     "Calendar: both companies now use dedicated booking and notification storage, recurring Google appointments can be edited individually, and the app confirms bookings only after the server acknowledges them.",
