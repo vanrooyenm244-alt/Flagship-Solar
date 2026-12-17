@@ -114,7 +114,7 @@ function workCalendarSave_(body){
   workCalendarPermissions_();var company=workCalendarCompany_(body),u=auth_(body,['Admin','Technician']);
   if(!permissionAllowed_(u,company,'calendar.edit'))throw Error('Calendar scheduling permission required');
   var input=quoteJobBindBooking_(body.event||{},company);
-  var event=workCalendarEvent_(input,company),lock=LockService.getScriptLock();lock.waitLock(15000);
+  var event=workCalendarEvent_(input,company),lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
     var book=flagshipCalendarSpreadsheet_(),sh=workCalendarScheduledSheet_(book);
     // Validate both destination schemas before committing an event to Google.
