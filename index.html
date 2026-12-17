@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="flagship-release" content="flagship-ops-v180-timetree-google-sync">
+<meta name="flagship-release" content="flagship-ops-v181-linked-job-cards">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1F4E79">
@@ -1835,20 +1835,45 @@ document.getElementById('calSearch').addEventListener('input',function(){calRend
 document.getElementById('calAgenda').onclick=function(){CAL_VIEW='agenda';calRender_();};
 document.getElementById('calMonth').onclick=function(){CAL_VIEW='month';calRender_();};
 var calOpening_=Object.create(null);
+function calLinkedCardId_(id){
+  // A stable booking identity makes retried opens reuse the same draft.
+  return 'jc-cal-'+Array.from(String(id)).map(function(c){return c.codePointAt(0).toString(16).padStart(6,'0');}).join('');
+}
 function calOpen_(id,openCard){
   if(calOpening_[id])return calOpening_[id];
-  return calOpening_[id]=get1('calendar',id).then(function(e){
-  if(typeof CAL_LIVE_OWNER!=='undefined'&&CAL_LIVE_OWNER===calOwner_()&&Array.isArray(CAL_LIVE_EVENTS))e=CAL_LIVE_EVENTS.find(function(x){return x.id===id;})||e;
-  if(!e&&CAL_SEARCH_OWNER===calOwner_()&&Array.isArray(CAL_SEARCH_EVENTS))e=CAL_SEARCH_EVENTS.find(function(x){return x.id===id;});
-  if(!e)return;
-  if(!openCard&&typeof window!=='undefined'&&window.AppCalendarTools){AppCalendarTools.open(e);return;}
-  if(e.source==='timetree'){document.getElementById('calTTText').textContent=TimeTreeCalendar.details(e);document.getElementById('calTTSource').href=e.sourceUrl;document.getElementById('calTTDetails').classList.remove('hidden');return;}
-  if(!confirm('Open Job Card for '+(e.customer||'')+' at '+(e.site||'')+'?'))return;
-  if(e.jobCardId)return jcOpen_(e.jobCardId,false,'screenCalendar');
-  var card=jcBlank();card.customer=e.customer||'';card.site=e.site||'';card.date=e.date||'';card.technicians=e.technician||'';
-  var type=JC_TYPES.find(function(t){return t.id===e.jobType||t.name===e.jobType;});card.types=type?[type.id]:[];card.calendarEventId=e.id;
-  return jcSaveLocal_(card,true).then(function(saved){if(!saved)throw new Error('Could not save the linked Job Card.');e.jobCardId=card.id;return put('calendar',e);}).then(function(){return jcOpen_(card.id,false,'screenCalendar');});
-}).catch(function(e){alert('Could not open calendar job: '+e.message);}).finally(function(){delete calOpening_[id];});}
+  var owner=typeof calOwner_==='function'?calOwner_():null;
+  return calOpening_[id]=get1('calendar',id).then(function(cached){
+    var e=cached;
+    if(typeof CAL_LIVE_OWNER!=='undefined'&&CAL_LIVE_OWNER===calOwner_()&&Array.isArray(CAL_LIVE_EVENTS))e=CAL_LIVE_EVENTS.find(function(x){return x.id===id;})||e;
+    if(!e&&typeof CAL_SEARCH_OWNER!=='undefined'&&CAL_SEARCH_OWNER===calOwner_()&&Array.isArray(CAL_SEARCH_EVENTS))e=CAL_SEARCH_EVENTS.find(function(x){return x.id===id;});
+    if(!e)return;
+    if(!openCard&&typeof window!=='undefined'&&window.AppCalendarTools){AppCalendarTools.open(e);return;}
+    if(e.source==='timetree'&&!openCard){document.getElementById('calTTText').textContent=TimeTreeCalendar.details(e);document.getElementById('calTTSource').href=e.sourceUrl;document.getElementById('calTTDetails').classList.remove('hidden');return;}
+    if(typeof hasPermission_==='function'&&!hasPermission_('job_cards.view'))throw new Error('Job Card access is not permitted.');
+    if(['ARCHIVED','CANCELLED'].indexOf(String(e.status||'').toUpperCase())>=0)throw new Error('This booking is no longer active.');
+    if(!confirm('Open Job Card for '+(e.customer||'')+' at '+(e.site||'')+'?'))return;
+    var stable=calLinkedCardId_(e.id),linked=e.jobCardId||(cached&&cached.jobCardId);
+    function findCard(){
+      return getAll('jobcards').then(function(cards){
+        return cards.find(function(j){return !j.deleted&&(j.id===linked||j.id===stable||j.calendarEventId===e.id);});
+      });
+    }
+    return findCard().then(function(card){
+      if(card)return card;
+      return jcRefreshFromSupabase_(true).then(findCard);
+    }).then(function(card){
+      if(owner!==null&&owner!==calOwner_())return;
+      if(card)return jcOpen_(card.id,false,'screenCalendar');
+      if(typeof hasPermission_==='function'&&!hasPermission_('job_cards.edit'))throw new Error('Job Card creation is not permitted.');
+      card=jcBlank();card.id=stable;card.customer=e.customer||'';card.site=e.site||'';card.date=e.date||'';card.technicians=e.technician||'';
+      var type=JC_TYPES.find(function(t){return t.id===e.jobType||t.name===e.jobType;});card.types=type?[type.id]:[];card.calendarEventId=e.id;
+      return jcSaveLocal_(card,true).then(function(saved){
+        if(!saved)throw new Error('Could not save the linked Job Card.');
+        return jcOpen_(card.id,false,'screenCalendar');
+      });
+    });
+  }).catch(function(e){alert('Could not open calendar job: '+e.message);}).finally(function(){delete calOpening_[id];});
+}
 function calShiftMonth_(delta){CAL_DATE.setDate(1);CAL_DATE.setMonth(CAL_DATE.getMonth()+delta);if(CAL_VIEW==='day')CAL_VIEW='agenda';showCalendar();}
 var CAL_JOB_LINK=null,CAL_REQUEST_ID='',CAL_EDIT=null;
 // The backend acquires this lock before it touches Google or Sheets.
@@ -2144,14 +2169,14 @@ function jcAcknowledge_(snapshot){
     var q=store.get(snapshot.id);q.onsuccess=function(){var local=q.result;if(local&&!local.deleted&&local.revision===snapshot.revision){local.status='SUBMITTED';store.put(local);matched=true;}};
   });
 }
-function jcRefreshFromSupabase_(){
+function jcRefreshFromSupabase_(strict){
   var owner=ME,endpoint=CFG.url;
   var request=jcSupabaseEnabled_()?window.FlagshipSupabase.listJobCards():
     (CFG.url&&ME?apiGet({action:'jobCards'}).then(function(j){
       if(!Array.isArray(j.jobCards))throw new Error('Invalid Job Card list response.');
       return j.jobCards.filter(function(row){return row.data&&row.data.id===row.id&&Array.isArray(row.data.types)&&row.data.sections;}).map(function(row){var card=row.data;card.updated=Number(card.updated)||Date.parse(row.updated)||0;return card;});
     }):Promise.resolve([]));
-  return request.then(function(cards){if(ME!==owner||CFG.url!==endpoint)return;return Promise.all(cards.map(function(card){return jcHydratePhotos_(card).then(jcImportMissing_);}));}).catch(function(e){var list=document.getElementById('jcList');if(list)list.title='Central refresh failed; showing this phone\'s records: '+String(e.message||e);});
+  return request.then(function(cards){if(ME!==owner||CFG.url!==endpoint)return;return Promise.all(cards.map(function(card){return jcHydratePhotos_(card).then(jcImportMissing_);}));}).catch(function(e){var list=document.getElementById('jcList');if(list)list.title='Central refresh failed; showing this phone\'s records: '+String(e.message||e);if(strict)throw e;});
 }
 function showJobCards(){if(!hasPermission_('job_cards.view')){showHome();return;}resumeClear_();currentId=null;backTo='screenHome';document.getElementById('barCount').textContent='—';document.getElementById('savedTag').textContent='job cards';show('screenJobCards');var q=document.getElementById('jcSearch'),st=document.getElementById('jcStatusFilter');if(q&&!q.dataset.bound){q.dataset.bound='1';q.addEventListener('input',jcRenderList_);}if(st&&!st.dataset.bound){st.dataset.bound='1';st.addEventListener('change',jcRenderList_);}jcRefreshFromSupabase_().then(jcRenderList_);}
 function jcRenderList_(){getAll('jobcards').then(function(list){list=list.filter(function(j){return !j.deleted;});var total=list.length,drafts=list.filter(function(j){return String(j.status||'DRAFT')!=='SUBMITTED';}).length,submitted=total-drafts;var sum=document.getElementById('jcSummary');if(sum)sum.textContent=total+' job card'+(total===1?'':'s')+' · '+drafts+' draft'+(drafts===1?'':'s')+' · '+submitted+' submitted';var q=((document.getElementById('jcSearch')||{}).value||'').trim().toLowerCase(),sf=((document.getElementById('jcStatusFilter')||{}).value||'');list=list.filter(function(j){var st=String(j.status||'DRAFT').toUpperCase();if(sf&&st!==sf)return false;if(!q)return true;return [j.number,j.customer,j.site,j.date,j.technicians].join(' ').toLowerCase().indexOf(q)>=0;});list.sort(function(a,b){return (b.updated||0)-(a.updated||0)});var el=document.getElementById('jcList');if(!list.length){el.innerHTML='<div class="empty-state">'+(q||sf?'No job cards match this filter.':'No job cards yet. Start one above.')+'</div>';return;}el.innerHTML=list.map(function(j){var photos=jcPhotoCount_(j),st=String(j.status||'DRAFT'),thumb=jcFirstPhoto_(j),type=(j.types&&j.types.length?(JC_TYPES.find(function(x){return x.id===j.types[0];})||{name:j.types[0]}).name:'Job Card');return '<div class="jc-list-row jc-cardrow" data-jc-open="'+esc(j.id)+'"><div class="info"><div><b>'+esc(j.number||'Job Card')+'</b> <span class="jc-status '+esc(st.toLowerCase())+'">'+esc(st)+'</span></div><strong>'+esc(j.customer||'No customer')+'</strong><span>'+esc(j.site||'')+'</span><span>'+esc(type)+' · '+esc(j.technicians||'No technician')+' · '+esc(j.date||'')+' · '+photos+' photos</span></div>'+(thumb?'<img class="jc-thumb" src="'+thumb+'" alt="">':'')+'<div class="actions"><button type="button" data-jc-pdf="'+esc(j.id)+'">PDF</button><button type="button" data-jc-del="'+esc(j.id)+'">Hide</button></div></div>';}).join('');el.querySelectorAll('[data-jc-open]').forEach(function(b){b.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('button'))return;jcOpen_(b.getAttribute('data-jc-open'));});});el.querySelectorAll('[data-jc-pdf]').forEach(function(b){b.addEventListener('click',function(){jcOpen_(b.getAttribute('data-jc-pdf'),true);});});el.querySelectorAll('[data-jc-del]').forEach(function(b){b.addEventListener('click',function(){if(confirm('Hide this job card on this phone? The central record is retained.'))get1('jobcards',b.getAttribute('data-jc-del')).then(function(card){if(card){card.deleted=true;return put('jobcards',card);}}).then(jcRenderList_).catch(function(e){alert('Could not hide job card: '+e.message);});});});});}
