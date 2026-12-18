@@ -50,13 +50,23 @@ function ttAppendRows_(sh,rows){if(!rows.length)return;var at=sh.getLastRow()+1;
 function timeTreeApply_(events,requestId){
   var props=PropertiesService.getScriptProperties(),allowed=(props.getProperty('TIMETREE_ALLOWED_CALENDAR_IDS')||'63108444,96534365').split(',').map(function(x){return x.trim();}),seen={};
   // Preflight the complete batch before opening or writing any sheets.
-  var plan=events.map(function(e){var json=ttValidate_(e,allowed);if(seen[e.id])throw Error('Duplicate source identity in batch');seen[e.id]=true;return {e:e,json:json,digest:ttDigest_(json)};});
+  var plan=events.map(function(e){var json=ttValidate_(e,allowed);if(seen[e.id])throw Error('Duplicate source identity in batch');seen[e.id]=true;return {e:e,json:json};});
   if(!plan.length){props.setProperty('TIMETREE_LAST_IMPORT_AT',new Date().toISOString());return {ok:true,acceptedIds:[],changed:0};}
   var book=ttMirrorBook_(),sh=ttSheet_(TT_EVENTS_,['ID','Source updated ms','Digest','Data JSON','Mirrored at'],book),history=ttSheet_(TT_HISTORY_,['Recorded at','ID','Source updated ms','Digest','Data JSON','Request ID'],book);
-  var rows=sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,3).getValues():[],index={};
-  rows.forEach(function(r,i){if(index[r[0]])throw Error('Duplicate mirror row; no records overwritten');index[r[0]]={row:i+2,values:r};});
+  var index=Object.create(null),byId=Object.create(null),last=sh.getLastRow(),large=plan.length>200;
+  plan.forEach(function(p){byId[p.e.id]=p;});
+  // Large full reconciliations mostly contain unchanged bookings. Compare exact
+  // JSON in bounded reads, instead of performing thousands of remote digests.
+  var step=large?500:Math.max(1,last-1);
+  for(var at=2;at<=last;at+=step){
+    sh.getRange(at,1,Math.min(step,last-at+1),large?4:3).getValues().forEach(function(r,i){
+      if(index[r[0]])throw Error('Duplicate mirror row; no records overwritten');
+      index[r[0]]={row:at+i,values:r.slice(0,3),same:large&&byId[r[0]]&&String(r[3])===byId[r[0]].json};
+    });
+  }
   var accepted=[],changed=0,now=new Date(),revisions=[],updates=[],inserts=[];
-  plan.forEach(function(p){var old=index[p.e.id];if(old&&(Number(old.values[1])>Number(p.e.sourceUpdatedAt)||old.values[2]===p.digest)){accepted.push(p.e.id);return;}
+  plan.forEach(function(p){var old=index[p.e.id];if(old&&(Number(old.values[1])>Number(p.e.sourceUpdatedAt)||old.same)){accepted.push(p.e.id);return;}
+    p.digest=ttDigest_(p.json);if(old&&old.values[2]===p.digest){accepted.push(p.e.id);return;}
     // Write the full new revision first. Retrying a failed write cannot lose its history.
     // The prior revision already exists in append-only history from its initial import.
     revisions.push([now,p.e.id,p.e.sourceUpdatedAt,p.digest,p.json,requestId]);
