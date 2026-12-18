@@ -19,7 +19,7 @@ function guard(sheet=STAGING_SHEET,properties={}){
  const c={SpreadsheetApp:{getActiveSpreadsheet:()=>({getId:()=>sheet})},PropertiesService:{getScriptProperties:()=>({getProperties:()=>properties})}};
  vm.createContext(c);vm.runInContext(code.slice(start),c);return c.rcStagingBoundary_;
 }
-test('generated staging backend parses and guards both entry points',()=>{const code=stagingCode();new vm.Script(code);assert.match(code,/function doGet\(e\) \{\s*rcStagingBoundary_/);assert.match(code,/function doPost\(e\) \{[\s\S]*?rcStagingBoundary_\(stagingAction\)/);});
+test('generated staging backend parses and guards both entry points',()=>{const code=stagingCode();new vm.Script(code);assert.match(code,/function doGet\(e\) \{\s*rcStagingBoundary_/);assert.match(code,/function doPost\(e\) \{[\s\S]*?rcStagingBoundary_\(stagingAction,stagingBody\)/);});
 test('staging backend refuses production and backup Sheet identities',()=>{for(const id of ['1OtZIGMbX-mdaANNI9R8Ly9yFWlsYnME76eUCPCfD55w','16sY-6D4pqj_aXjv8zzw4nUP1IOnG5QHhYfscuG5LIBI'])assert.throws(()=>guard(id)('timesheets'),/identity mismatch/);});
 test('staging backend refuses copied external credentials',()=>{for(const key of ['XERO_REFRESH_TOKEN','SUPABASE_SERVICE_ROLE_KEY'])assert.throws(()=>guard(STAGING_SHEET,{[key]:'fixture'})('me'),/credentials must be absent/);});
 test('staging blocks Xero writes and connection setup but permits status',()=>{const g=guard();for(const action of ['xeroCreateQuote','xeroCreateContact','xeroStart','xeroCallback','xeroSetConfig','proposalSendToXero'])assert.throws(()=>g(action),/disabled/);g('xeroStatus');g('timesheets');g('jobCardSave');});

@@ -37,7 +37,7 @@ function tsManage_(body){
   return tsReview_(u,{id:pending.id,decision:action,reason:reason,user:body.user,pass:body.pass,company:body.company,expectedVersion:pending.version});
  }
 
- var lock=LockService.getScriptLock();lock.waitLock(20000);
+ var lock=LockService.getScriptLock(),projectionWorker='',response=null;lock.waitLock(20000);
  try{
   var records=tsRecords_(body).entries,old=records.find(function(r){return r.version===body.version;});
   if(!old)throw Error('This row changed. Refresh before editing it.');
@@ -54,6 +54,7 @@ function tsManage_(body){
   var sh=tsApprovalSheet_(),values=sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,10).getValues():[],at=values.findIndex(function(r){return old.id?String(r[0])===old.id:r[6]==='Approved'&&String(r[1])===old.worker&&dateStr_(r[2])===old.date;});
   var master=old.status==='Approved'?findEntry_(old.worker,old.date):null;
   if(master)preflightWorkerTabs_([old.worker],true);
+  if(action==='correct'&&next&&new Date(next.date+'T00:00:00Z').getUTCDay()===6)next.lunch=0;
   tsAudit_(u,action,old.worker,old.date,reason,old,next);
   if(old.status==='Pending'){
    if(at<0)throw Error('Submission no longer exists');
@@ -65,9 +66,12 @@ function tsManage_(body){
    if(!next||next.date!==old.date)sheet_('Timesheets').deleteRow(master);
    if(at>=0){if(next)sh.getRange(at+2,3,1,2).setValues([[next.date,JSON.stringify(next)]]);sh.getRange(at+2,7,1,4).setValues([[next?'Approved':'Cancelled',u.username,new Date(),reason]]);}
    else if(!next)sh.appendRow([Utilities.getUuid(),old.worker,old.date,JSON.stringify(old),old.submittedBy,old.submittedAt,'Cancelled',u.username,new Date(),reason]);
+   projectionWorker=old.worker;
   }
-  return {ok:true,status:next?'Corrected':'Cancelled'};
+  response={ok:true,status:next?'Corrected':'Cancelled'};
  }finally{lock.releaseLock();}
+ if(projectionWorker){try{rebuildWorkerTabs([projectionWorker]);}catch(error){console.error('Attendance saved; projection refresh failed: '+String(error));response.projectionWarning='Attendance saved; worker projection refresh failed.';}}
+ return response;
 }
 function tsHistory_(body){
  var u=auth_(body),worker=String(body.worker||'');

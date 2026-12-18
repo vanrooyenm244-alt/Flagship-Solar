@@ -28,7 +28,7 @@ function fixture() {
     if(marked)sh.tags.push([ctx.WORKER_TAB_OWNER_,marked]);sheets.push(sh);return sh;
   }
   const ss={getSheets:()=>sheets,getSheetByName:n=>sheets.find(s=>s.name===n),insertSheet:n=>{writes.push([n,'insert']);return sheet(n,[]);}};
-  ctx.SpreadsheetApp={getActiveSpreadsheet:()=>ss};ctx.log_=()=>{};
+  ctx.SpreadsheetApp={getActiveSpreadsheet:()=>ss,openById:()=>ss};ctx.log_=()=>{};ctx.workCalendarPermissions_=()=>{};
   ctx.rebuildSummary=()=>writes.push(['Summary','rebuild']);
   const row=w=>['2026-09-23','Wednesday','Weekday',w,'site','07:00','17:00',30,9.5,0,9.5,'','admin','stamp'];
   const master=sheet('Timesheets',[Array.from(ctx.SHEETS.Timesheets)]);
@@ -36,7 +36,7 @@ function fixture() {
 }
 function test(name,fn){fn();passed++;console.log('PASS '+name);}
 function blocked(f,fn){assert.throws(fn,/Worker tab protection:/);assert.deepEqual(f.writes,[]);assert.ok(f.errors.length);}
-const reserved=['Users','Timesheets','Workers','Prices','Log','Proposals','JobCards','Calendar','Summary','Sheet1','Stock','PriceUpdates','Stock_Counts','UserPermissions','TimeTreeEvents','TimeTreeHistory','TimeTreeSourceArchive'];
+const reserved=['Users','Timesheets','Workers','Prices','Log','Proposals','JobCards','Calendar','Summary','Sheet1','Stock','PriceUpdates','Stock_Counts','UserPermissions','TimeTreeEvents','TimeTreeHistory','TimeTreeSourceArchive','Monthly Overtime','TimeTreeGoogleSync','Stock_Item_Display','CalendarNotifications','ScheduledJobs','Flagship Clock Events','Hi Clock Events','PurchaseOrders','Timesheet Approvals','Timesheet Audit','TimeTreeCalendarIndex'];
 for(const name of reserved)for(const variant of [name,name.toLowerCase(),name.toUpperCase(),'  '+name+'  ']) {
   test('reserved '+JSON.stringify(variant),()=>{
     const f=fixture();if(name!=='Timesheets')f.sheet(name,[['important'],['keep']]);

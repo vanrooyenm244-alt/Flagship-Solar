@@ -86,10 +86,10 @@ function workCalendarQueueNotification_(sh,event,username,type,runAt,startAt){
   var body=[event.customer,when,event.site,event.jobNo?'Job '+event.jobNo:''].filter(Boolean).join(' · ');
   sh.appendRow([Utilities.getUuid(),event.company,username,type,event.id,title,body,runAt,startAt,'PENDING',Date.now(),'']);
 }
-function workCalendarCancelPending_(sh,eventId,company){
+function workCalendarCancelPending_(sh,eventId,company,retainAssigned){
   var n=sh.getLastRow();if(n<2)return;
   var rows=sh.getRange(2,1,n-1,12).getValues();
-  rows.forEach(function(r,i){if(String(r[4])===String(eventId)&&String(r[1])===company&&String(r[9])==='PENDING')sh.getRange(i+2,10).setValue('CANCELLED');});
+  rows.forEach(function(r,i){if(String(r[4])===String(eventId)&&String(r[1])===company&&String(r[9])==='PENDING'&&!(retainAssigned&&r[3]==='job_created'&&retainAssigned.some(function(id){return String(id).toLowerCase()===String(r[2]).toLowerCase();})))sh.getRange(i+2,10).setValue('CANCELLED');});
 }
 // Mark the dedicated mirror as cancelled so an offline fallback cannot
 // resurrect an explicitly cancelled booking; cancel only its own notifications.
@@ -134,7 +134,7 @@ function workCalendarSave_(body){
     var values=[event.id,company,event.date,event.startTime,event.endTime,event.technician,JSON.stringify(event),now,event.createdBy];
     if(row)sh.getRange(row,1,1,values.length).setValues([values]);else{sh.appendRow(values);row=sh.getLastRow();}
     sh.getRange(row,8).setNumberFormat('dd/MM/yyyy HH:mm:ss');
-    workCalendarCancelPending_(ns,event.id,company);
+    workCalendarCancelPending_(ns,event.id,company,event.assignedUsernames);
     var oldAssigned=previous&&Array.isArray(previous.assignedUsernames)?previous.assignedUsernames.map(String):[];
     var newlyAssigned=event.assignedUsernames.filter(function(id){return !oldAssigned.some(function(old){return old.toLowerCase()===id.toLowerCase();});});
     var startAt=workCalendarAppointmentStart_(event),current=Date.now();

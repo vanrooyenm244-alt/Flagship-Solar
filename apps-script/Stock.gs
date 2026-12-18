@@ -179,7 +179,7 @@ function stockSave_(user, place, counts) {
     if(r===null){rejected.push(name);return;}
     if (!r) { unknown.push(name); return; }
     var raw=counts[name],q=Number(raw);
-    if (raw===null||raw===undefined||typeof raw==='boolean'||String(raw).trim()===''||!isFinite(q) || q < 0 || Math.floor(q)!==q) { rejected.push(name); return; }
+    if (raw===null||raw===undefined||typeof raw==='boolean'||Array.isArray(raw)||String(raw).trim()===''||!isFinite(q) || q < 0 || Math.floor(q)!==q) { rejected.push(name); return; }
     stockCountSheet_().appendRow([now,user.username,place,name,r[place],q,q-r[place]]);
     if (r[place] === q) return;
     sh.getRange(r.row, col).setValue(q);
@@ -238,7 +238,7 @@ function stockUpload_(user, place, rows, source, reference) {
   rows.forEach(function(x) {
     var name = String(x.item || x.description || '').trim();
     var qty = Number(x.qty);
-    if (!name || !isFinite(qty) || qty <= 0) { skipped++; return; }
+    if (!name || x.qty===null || typeof x.qty==='boolean' || Array.isArray(x.qty) || !isFinite(qty) || qty <= 0) { skipped++; return; }
     var key = stockNorm_(name);
     var r = byName[key];
     if (!r) {
@@ -588,3 +588,4 @@ function seedStock_() {
   log_('system', 'seedStock', rows.length + ' items', '', '');
   return rows.length;
 }
+

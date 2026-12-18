@@ -488,7 +488,7 @@ function shiftCalculation_(dateStr,inStr,outStr,lunchMin,dayNames,normalStart,no
   if((typeof lunchMin!=='number'&&typeof lunchMin!=='string')||String(lunchMin).trim()===''||!isFinite(Number(lunchMin))||Number(lunchMin)<0)
     return invalid('Enter explicit lunch minutes (0 is valid).');
   var lunch=Number(lunchMin), elapsed=b-a;
-  // Saturdays have no lunch deduction.
+  // All Saturday minutes count as overtime, without a lunch deduction.
   if(date.getUTCDay()===6)lunch=0;
   if(lunch>elapsed)return invalid('Review required: lunch exceeds the actual shift duration.');
   var day=date.getUTCDay(), dayType=day===0?'Sunday':(day===6?'Saturday':'Weekday');
@@ -626,7 +626,7 @@ function workerTabError_(message) {
 function workerTabKey_(name) { return String(name).trim().toLowerCase(); }
 function reservedWorkerTabs_() {
   return Object.keys(SHEETS).concat(['Summary', 'Sheet1','UserPermissions','TimeTreeEvents','TimeTreeHistory','TimeTreeSourceArchive','TimeTreeCalendarIndex',
-    'Timesheet Audit','Timesheet Approvals','Flagship Clock Events','Hi Clock Events','PurchaseOrders',
+    'Timesheet Audit','Timesheet Approvals','Flagship Clock Events','Hi Clock Events','PurchaseOrders','Monthly Overtime','TimeTreeGoogleSync','Stock_Item_Display','CalendarNotifications','ScheduledJobs',
     typeof STOCK_SHEET === 'string' ? STOCK_SHEET : 'Stock',
     typeof STOCK_COUNT_SHEET === 'string' ? STOCK_COUNT_SHEET : 'Stock_Counts']).map(workerTabKey_);
 }
@@ -904,11 +904,17 @@ function tsPendingList_(user){
 function tsStage_(user,rows,alreadyLocked){
   var lock=alreadyLocked?null:LockService.getScriptLock();if(lock)lock.waitLock(20000);
   try{
+    // Reject malformed destination names before writing any approval records.
+    if(user.role==='Admin')rows.forEach(function(r){
+      var worker=String(r&&r.worker||'').trim();
+      if(worker&&reservedWorkerTabs_().indexOf(workerTabKey_(tabName_(worker)))>=0)workerTabError_('reserved tab "'+tabName_(worker)+'" cannot be used by worker "'+worker+'".');
+    });
     var sh=tsApprovalSheet_(),n=sh.getLastRow()-1,existing=n>0?sh.getRange(2,1,n,10).getValues():[],results=[];
     rows.forEach(function(r,i){
       r=r||{};var worker=String(r.worker||'').trim(),ds=String(r.date||'');
       var status='pending',reason='';
-      if(user.role!=='Admin'&&worker.toLowerCase()!==canonicalWorkerForUser_(user).toLowerCase()){status='blocked';reason='Workers may only submit their own time.';}
+      if(!worker){status='skipped';reason='Worker is required.';}
+      else if(user.role!=='Admin'&&worker.toLowerCase()!==canonicalWorkerForUser_(user).toLowerCase()){status='blocked';reason='Workers may only submit their own time.';}
       else if(ds>hiClockToday_()){status='blocked';reason='Future shifts are not allowed.';}
       else if(findEntry_(worker,ds)){status='blocked';reason='An approved entry exists. Admin must use Attendance review to correct it with a reason.';}
       else if(user.role!=='Admin'&&!isCurrentCycle_(ds)){status='closed';reason='Pay cycle closed.';}
@@ -916,7 +922,11 @@ function tsStage_(user,rows,alreadyLocked){
       if(status==='pending'){
         var prev=existing.findIndex(function(v){return v[6]==='Pending'&&String(v[1]).toLowerCase()===worker.toLowerCase()&&dateStr_(v[2])===ds;});
         var clean={worker:worker,date:ds,job:String(r.job||''),timeIn:String(r.timeIn||''),timeOut:String(r.timeOut||''),lunch:new Date(ds+'T00:00:00Z').getUTCDay()===6?0:Number(r.lunch),note:String(r.note||'')};
-        if(prev>=0){tsAudit_(user,'resubmit',worker,ds,'Updated pending submission',existing[prev],clean);sh.getRange(prev+2,4).setValue(JSON.stringify(clean));sh.getRange(prev+2,5,1,2).setValues([[user.username,new Date()]]);}
+        if(prev>=0){
+          var serialized=JSON.stringify(clean);
+          if(String(existing[prev][3])===serialized)status='unchanged';
+          else{tsAudit_(user,'resubmit',worker,ds,'Updated pending submission',existing[prev],clean);sh.getRange(prev+2,4).setValue(serialized);sh.getRange(prev+2,5,1,2).setValues([[user.username,new Date()]]);existing[prev][3]=serialized;}
+        }
         else {var rec=[Utilities.getUuid(),worker,ds,JSON.stringify(clean),user.username,new Date(),'Pending','','',''];sh.appendRow(rec);existing.push(rec);}
       }
       // 'added' confirms receipt into the approval inbox, NOT into Timesheets.
