@@ -16,11 +16,29 @@ function ttSourcePages_(calendarId,cookie,deadline,fullRefresh){var pages=[],cur
   if(!Array.isArray(j.events)||typeof j.chunk!=='boolean')throw Error('Unexpected TimeTree source response');pages.push(j);
   if(!j.chunk)return pages;if(j.since===undefined||seen[String(j.since)])throw Error('TimeTree cursor did not advance');seen[String(j.since)]=true;cursor=j.since;Utilities.sleep(350);
 }throw Error('TimeTree pagination limit reached');}
+// TimeTree contains thousands of modern SA bookings. Avoid a remote Utilities
+// call for each date/time field. Other zones retain full DST-aware formatting.
+var TT_DATE_FORMATTERS_={};
+function ttSourceDateParts_(ms,tz){
+  var d=new Date(ms),iso;
+  if(tz==='UTC'||tz==='Etc/UTC'||tz==='Africa/Johannesburg'&&ms>=0){
+    iso=new Date(ms+(tz==='Africa/Johannesburg'?7200000:0)).toISOString();
+    return {date:iso.slice(0,10),time:iso.slice(11,16)};
+  }
+  if(typeof Intl!=='undefined'&&Intl.DateTimeFormat){
+    try{
+      var fmt=TT_DATE_FORMATTERS_[tz]||(TT_DATE_FORMATTERS_[tz]=new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})),parts={};
+      fmt.formatToParts(d).forEach(function(p){parts[p.type]=p.value;});
+      return {date:parts.year+'-'+parts.month+'-'+parts.day,time:parts.hour+':'+parts.minute};
+    }catch(ignore){}
+  }
+  return {date:Utilities.formatDate(d,tz,'yyyy-MM-dd'),time:Utilities.formatDate(d,tz,'HH:mm')};
+}
 function ttNormalizeSource_(raw,m,targets){
   if(!raw.uuid||typeof raw.start_at!=='number'||typeof raw.end_at!=='number')throw Error('TimeTree booking missing identity or dates');
-  var tz=raw.all_day?'UTC':raw.start_timezone||'Africa/Johannesburg',etz=raw.all_day?'UTC':raw.end_timezone||tz,start=new Date(raw.start_at),end=new Date(raw.end_at);
+  var tz=raw.all_day?'UTC':raw.start_timezone||'Africa/Johannesburg',etz=raw.all_day?'UTC':raw.end_timezone||tz,start=ttSourceDateParts_(raw.start_at,tz),end=ttSourceDateParts_(raw.end_at,etz);
   var names=(raw.attendees||[]).map(function(id){var u=(m.calendar_users||[]).filter(function(u){return String(u.id)===String(id);})[0];return u?u.name:'TimeTree member '+id;}),label=(m.calendar_labels||[]).filter(function(x){return String(x.id)===String(raw.label_id);})[0];
-  return {id:'tt:'+m.id+':'+raw.uuid,source:'timetree',sourceCalendarId:String(m.id),sourceEventId:String(raw.uuid),calendarName:m.name,targets:targets,customer:raw.title||'(Untitled booking)',site:raw.location||'',date:Utilities.formatDate(start,tz,'yyyy-MM-dd'),endDate:Utilities.formatDate(end,etz,'yyyy-MM-dd'),startTime:raw.all_day?'':Utilities.formatDate(start,tz,'HH:mm'),endTime:raw.all_day?'':Utilities.formatDate(end,etz,'HH:mm'),startAt:raw.start_at,endAt:raw.end_at,allDay:!!raw.all_day,timeZone:raw.start_timezone||'Africa/Johannesburg',technician:names.join(', '),jobType:label?label.name||'':'',notes:raw.note||'',status:raw.deactivated_at?'ARCHIVED':'SCHEDULED',recurrences:raw.recurrences||[],recurringUuid:raw.recurring_uuid||'',sourceUrl:'https://timetreeapp.com/calendars/'+m.alias_code+'/events/'+raw.uuid,sourceUpdatedAt:Number(raw.updated_at)||0,raw:raw};
+  return {id:'tt:'+m.id+':'+raw.uuid,source:'timetree',sourceCalendarId:String(m.id),sourceEventId:String(raw.uuid),calendarName:m.name,targets:targets,customer:raw.title||'(Untitled booking)',site:raw.location||'',date:start.date,endDate:end.date,startTime:raw.all_day?'':start.time,endTime:raw.all_day?'':end.time,startAt:raw.start_at,endAt:raw.end_at,allDay:!!raw.all_day,timeZone:raw.start_timezone||'Africa/Johannesburg',technician:names.join(', '),jobType:label?label.name||'':'',notes:raw.note||'',status:raw.deactivated_at?'ARCHIVED':'SCHEDULED',recurrences:raw.recurrences||[],recurringUuid:raw.recurring_uuid||'',sourceUrl:'https://timetreeapp.com/calendars/'+m.alias_code+'/events/'+raw.uuid,sourceUpdatedAt:Number(raw.updated_at)||0,raw:raw};
 }
 function timeTreeSyncScheduled(){
   var lock=LockService.getScriptLock();if(!lock.tryLock(1000))return {ok:false,busy:true};
@@ -35,7 +53,7 @@ function timeTreeSyncScheduled(){
     var allowed=(props.getProperty('TIMETREE_ALLOWED_CALENDAR_IDS')||'63108444,96534365').split(',').map(function(x){return x.trim();}),routes=JSON.parse(props.getProperty('TIMETREE_ROUTES_JSON')||'{}'),events=[],archiveRows=[],digests={},cursors={};
     allowed.forEach(function(id){var m=calendars.filter(function(x){return String(x.id)===id;})[0];if(!m)throw Error('Approved calendar unavailable: '+id);var pages=ttSourcePages_(id,cookie,deadline,fullRefresh),source=JSON.stringify({metadata:m,pages:pages});
       var digest=ttDigest_(source);digests[id]=digest;
-      ttBackupJson_(ttBackupFolder_('Source pages'),'calendar-'+id,{metadata:m,pages:pages});
+      if(props.getProperty('TIMETREE_SOURCE_DIGEST_'+id)!==digest)ttBackupJson_(ttBackupFolder_('Source pages'),'calendar-'+id,{metadata:m,pages:pages});
       var finalPage=pages[pages.length-1];if(finalPage&&finalPage.since!=null)cursors[id]=String(finalPage.since);
       if(props.getProperty('TIMETREE_SOURCE_DIGEST_'+id)!==digest)for(var offset=0,part=0;offset<source.length;offset+=40000,part++)archiveRows.push([new Date(),run,id,part,"'"+source.slice(offset,offset+40000),digest]);
       var byId={};pages.forEach(function(p){p.events.forEach(function(raw){var old=byId[raw.uuid];if(!old||Number(raw.updated_at)>=Number(old.updated_at))byId[raw.uuid]=raw;});});

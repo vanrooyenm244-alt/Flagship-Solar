@@ -1,7 +1,8 @@
 {
-  "version": "flagship-ops-v184-regression-repair",
+  "version": "flagship-ops-v185-timetree-read",
   "date": "2026-12-18",
   "changes": [
+    "TimeTree full reconciliation uses local timezone conversion and compares existing JSON in bounded batches, avoiding thousands of redundant Google service calls. The full source archive and cursor safety are preserved.",
     "Attendance review JavaScript corrected and versioned for consistent offline loading. Approved corrections and cancellations refresh worker projections; identical pending submissions are idempotent.",
     "Calendar booking retries preserve pending assignment notifications; stock rejects invalid quantities; app shell cannot intercept other apps. Regression suite updated to validate dedicated data destinations and staging isolation.",
     "Clock In / Clock Out status now refreshes automatically on every Timesheets screen entry; stale responses after a session change or newer request cannot enable the wrong attendance controls.",

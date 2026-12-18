@@ -162,3 +162,15 @@ test('explicit TimeTree job-card action prefills a draft and reuses it when live
  cards.length=0;const central={id:'old-random-card',calendarEventId:booking.id};c.jcRefreshFromSupabase_=async()=>cards.push(central);await c.calOpen_(booking.id,true);assert.equal(opened[2],central.id);assert.equal(saves,1);
  assert.equal(c.calBookingTechnicians_({source:'timetree',jobType:'Flagship Electric',technician:'HIS Logistics, MJ Flagship'}),'');assert.equal(c.calBookingTechnicians_({source:'timetree',tags:[{name:'Jacobus'}],technician:'MJ Flagship'}),'Jacobus');assert.equal(c.calBookingTechnicians_({source:'google',technician:'Test Tech'}),'Test Tech');
 });
+
+test('native normalization avoids per-field Google calls and preserves timezone semantics',()=>{
+ const b=nativeBackend(),c=b.c,parts=require('../connector/normalize.cjs').dateParts;
+ c.Utilities.formatDate=()=>assert.fail('must use local date formatting');
+ for(const tz of ['UTC','Africa/Johannesburg','America/New_York','Europe/London','Asia/Kolkata'])for(const ms of [Date.parse('2026-01-01T22:30:00Z'),Date.parse('2026-07-01T03:30:00Z')])assert.deepEqual(JSON.parse(JSON.stringify(c.ttSourceDateParts_(ms,tz))),parts(ms,tz));
+});
+test('large unchanged TimeTree reconciliation avoids per-record digests; changed record is still archived',()=>{
+ const b=backend(),sheet=b.c.ttSheet_;b.c.ttSheet_=(...args)=>{const sh=sheet(...args);sh.getMaxRows=()=>100000;return sh;};const items=Array.from({length:7800},(_,i)=>event({uuid:'batch-'+i}));
+ b.c.timeTreeApply_(items,'initial');const digest=b.c.ttDigest_;let hashes=0;b.c.ttDigest_=v=>{hashes++;return digest(v);};
+ assert.equal(b.c.timeTreeApply_(items,'retry').changed,0);assert.equal(hashes,0);
+ items[150]=event({uuid:'batch-150',title:'Updated',updated_at:101});assert.equal(b.c.timeTreeApply_(items,'changed').changed,1);assert.equal(hashes,1);
+});
