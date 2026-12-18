@@ -1,5 +1,5 @@
 /* Atomic app shell. Versioned assets keep open pages consistent during updates. */
-const CACHE = 'flagship-ops-v183-clock-refresh';
+const CACHE = 'flagship-ops-v184-regression-repair';
 const SHELL = [
   "./app-calendar-tools.js?release=timetree-google-sync-v180",
   "./quote-job-calendar.js?release=20261104-step1-query",
@@ -27,7 +27,7 @@ const SHELL = [
   "./purchase-orders.js?release=flagship-ops-v151-attendance",
   "./po-inventory.js?release=flagship-ops-v151-attendance"
 ];
-SHELL.push("./attendance-review.js?release=timesheet-approval-speed-20261109");
+SHELL.push("./attendance-review.js?release=flagship-ops-v184-regression-repair");
 const REQUIRED = SHELL.filter(p=>/\.(?:js|css)(?:\?|$)/.test(p)||p==='./index.html'||p==='./');
 const MANUAL_GRANT_CACHE='manual-update-approval-flagship';
 async function requireManualUpdateApproval(){
@@ -80,7 +80,8 @@ self.addEventListener('fetch',event=>{
  const url=new URL(event.request.url);
  if(url.origin!==self.location.origin)return;
  const exact=SHELL.some(p=>new URL(p,self.registration.scope).href===url.href);
- if(event.request.mode==='navigate'&&!url.search){
+ const scope=new URL(self.registration.scope);
+ if(event.request.mode==='navigate'&&!url.search&&(url.pathname===scope.pathname||url.pathname===new URL('./index.html',scope).pathname)){
   event.respondWith((async()=>{const cache=await caches.open(CACHE),saved=await cache.match('./index.html');if(saved)return saved;const response=await fetch(event.request,{cache:'no-store'});if(!response.ok)throw Error('Navigation failed.');return response;})());
   return;
  }

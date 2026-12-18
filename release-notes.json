@@ -1,7 +1,9 @@
 {
-  "version": "flagship-ops-v183-clock-refresh",
-  "date": "2026-12-17",
+  "version": "flagship-ops-v184-regression-repair",
+  "date": "2026-12-18",
   "changes": [
+    "Attendance review JavaScript corrected and versioned for consistent offline loading. Approved corrections and cancellations refresh worker projections; identical pending submissions are idempotent.",
+    "Calendar booking retries preserve pending assignment notifications; stock rejects invalid quantities; app shell cannot intercept other apps. Regression suite updated to validate dedicated data destinations and staging isolation.",
     "Clock In / Clock Out status now refreshes automatically on every Timesheets screen entry; stale responses after a session change or newer request cannot enable the wrong attendance controls.",
     "TimeTree-linked Job Cards use the actual technician person label, not the TimeTree calendar member or creator. A department-only booking leaves the technician blank unless a recognized staff member is listed. Google mirror descriptions distinguish TimeTree labels from members and continue in bounded batches.",
     "Open or create a linked Job Card directly from a TimeTree or Google Calendar booking, reuse existing cards after refresh, and use dedicated validated Job Cards and Proposals workbooks instead of the oversized legacy workbook.",
