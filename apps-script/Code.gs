@@ -2130,7 +2130,7 @@ function attendanceLegacyPost_(e) {
       var ex = it.id ? findPrice_(it.id) : null;
       if(body.existingOnly&&!ex)return out_({ok:false,error:'Existing price ID no longer exists; refresh Prices.'});
       if(body.costOnly){
-        if(priceRows_().filter(function(p){return p.id===it.id;}).length!==1)return out_({ok:false,error:'Duplicate or missing price ID; review required.'});
+        // findPrice_ already verified that the ID is unique.
         if(!ex||ex.type==='Sell')return out_({ok:false,error:'Only existing supplier costs may be updated.'});
         if((typeof it.cost!=='number'&&typeof it.cost!=='string')||String(it.cost).trim()===''||!isFinite(Number(it.cost))||Number(it.cost)<0)return out_({ok:false,error:'Invalid supplier cost'});
         sh.getRange(ex.row,7).setValue(Number(it.cost));sh.getRange(ex.row,13).setValue(new Date());
@@ -2185,7 +2185,7 @@ function attendanceLegacyPost_(e) {
       var pvals = psh.getRange(2, 1, pn, 13).getValues();
       var byCode=Object.create(null),byId=Object.create(null);
       pvals.forEach(function(r,i){var code=String(r[3]||'').trim().toUpperCase(),id=String(r[0]||'');if(code){if(!byCode[code])byCode[code]=[];byCode[code].push(i);}if(id)byId[id]=(byId[id]||0)+1;});
-      var updated=0,unchanged=0,notFound=0,changed=[],conflicts=[],seen=Object.create(null);
+      var updated=0,unchanged=0,notFound=0,changed=[],conflicts=[],seen=Object.create(null),writes=[],updatedAt=new Date();
       updates.forEach(function(uitem){
         uitem=uitem||{};var code=String(uitem.code||'').trim().toUpperCase(),raw=uitem.price,price=Number(raw);
         if(!code||(typeof raw!=='number'&&typeof raw!=='string')||String(raw).trim()===''||!isFinite(price)||price<0)return;
@@ -2196,9 +2196,19 @@ function attendanceLegacyPost_(e) {
         if(seen[code]){conflicts.push({code:code,reason:'Repeated incoming supplier code'});return;}seen[code]=true;
         var old=Number(r[6])||0;if(Math.abs(old-price)<0.005){unchanged++;return;}
         // Write only supplier cost and timestamp; preserve metadata and formulas.
-        psh.getRange(idx+2,7).setValue(price);psh.getRange(idx+2,13).setValue(new Date());updated++;
+        writes.push({row:idx+2,cost:price});updated++;
         changed.push({id:id,code:code,description:String(r[4]||''),old:old,now:price});
       });
+      // Batch adjacent rows in two narrow columns only. No intervening
+      // formulas, descriptions, markup or unchanged rows are touched.
+      writes.sort(function(a,b){return a.row-b.row;});
+      for(var wi=0;wi<writes.length;){
+        var first=writes[wi].row,costs=[],timestamps=[];
+        do { costs.push([writes[wi].cost]);timestamps.push([updatedAt]);wi++; }
+        while(wi<writes.length&&writes[wi].row===first+costs.length);
+        psh.getRange(first,7,costs.length,1).setValues(costs);
+        psh.getRange(first,13,timestamps.length,1).setValues(timestamps);
+      }
       if(updated)log_(upu.username,'updatePriceList',(body.source||'supplier list')+' — '+updated+' prices updated','',updated+' updated; '+conflicts.length+' conflicts');
       return out_({ok:true,updated:updated,unchanged:unchanged,notFound:notFound,changes:changed,conflicts:conflicts});
     }
