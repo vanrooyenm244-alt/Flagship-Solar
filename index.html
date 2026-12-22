@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="flagship-release" content="flagship-ops-v187-maps-fallback">
+<meta name="flagship-release" content="flagship-ops-v188-maps-connected">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1F4E79">
@@ -6694,7 +6694,7 @@ window.addEventListener("load",function(){QuoteJobCalendar.init({
 <script src="./ops-dashboard.js?release=flagship-ops-v151-attendance"></script>
 <script src="./ops-updates-v135.js?release=flagship-ops-v172-calendar-confirm"></script>
 
-<script src="./attendance-review.js?release=flagship-ops-v187-maps-fallback"></script><nav id="fsBottomNav" class="fs-bottom-nav hidden" aria-label="Primary navigation">
+<script src="./attendance-review.js?release=flagship-ops-v188-maps-connected"></script><nav id="fsBottomNav" class="fs-bottom-nav hidden" aria-label="Primary navigation">
   <button type="button" data-screen="screenHome" aria-label="Home"><span aria-hidden="true">⌂</span><small>Home</small></button>
   <button type="button" data-screen="screenCalendar" data-permission="calendar.view" aria-label="Calendar"><span aria-hidden="true">▦</span><small>Calendar</small></button>
   <button type="button" data-screen="screenProps" data-permission="proposals.view" aria-label="Estimates"><span aria-hidden="true">▤</span><small>Estimate</small></button>
@@ -6749,7 +6749,7 @@ window.addEventListener("load",function(){QuoteJobCalendar.init({
  window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule,{passive:true});schedule();
 })();
 
-fieldAddressSearch_(document.getElementById('calSite'),function(q){return apiGet({action:'calendarAddressSearch',q:q});});
+fieldAddressSearch_(document.getElementById('calSite'),function(q){return window.FlagshipQuoteBridge.read({action:'calendarAddressSearch',q:q});});
 </script></body>
 </html>
 

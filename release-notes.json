@@ -1,7 +1,8 @@
 {
-  "version": "flagship-ops-v187-maps-fallback",
+  "version": "flagship-ops-v188-maps-connected",
   "date": "2026-12-22",
   "changes": [
+    "Connect address lookup to the app’s existing authenticated request bridge.",
     "Address search explains lookup failures and provides a direct Google Maps search fallback.",
     "Job Card details can seed a linked inspection without replacing existing results.",
     "SSEG PDF downloads directly without external libraries.",
