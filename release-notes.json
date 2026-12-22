@@ -1,7 +1,8 @@
 {
-  "version": "flagship-ops-v186-field-workflow",
+  "version": "flagship-ops-v187-maps-fallback",
   "date": "2026-12-22",
   "changes": [
+    "Address search explains lookup failures and provides a direct Google Maps search fallback.",
     "Job Card details can seed a linked inspection without replacing existing results.",
     "SSEG PDF downloads directly without external libraries.",
     "Quote Builder has searchable categories, quantities and visible prices.",

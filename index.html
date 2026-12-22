@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="flagship-release" content="flagship-ops-v186-field-workflow">
+<meta name="flagship-release" content="flagship-ops-v187-maps-fallback">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1F4E79">
@@ -6694,7 +6694,7 @@ window.addEventListener("load",function(){QuoteJobCalendar.init({
 <script src="./ops-dashboard.js?release=flagship-ops-v151-attendance"></script>
 <script src="./ops-updates-v135.js?release=flagship-ops-v172-calendar-confirm"></script>
 
-<script src="./attendance-review.js?release=flagship-ops-v186-field-workflow"></script><nav id="fsBottomNav" class="fs-bottom-nav hidden" aria-label="Primary navigation">
+<script src="./attendance-review.js?release=flagship-ops-v187-maps-fallback"></script><nav id="fsBottomNav" class="fs-bottom-nav hidden" aria-label="Primary navigation">
   <button type="button" data-screen="screenHome" aria-label="Home"><span aria-hidden="true">⌂</span><small>Home</small></button>
   <button type="button" data-screen="screenCalendar" data-permission="calendar.view" aria-label="Calendar"><span aria-hidden="true">▦</span><small>Calendar</small></button>
   <button type="button" data-screen="screenProps" data-permission="proposals.view" aria-label="Estimates"><span aria-hidden="true">▤</span><small>Estimate</small></button>
@@ -6707,20 +6707,20 @@ window.addEventListener("load",function(){QuoteJobCalendar.init({
   if(!input||input.dataset.mapsBound)return;input.dataset.mapsBound='1';
   var panel=document.createElement('div');panel.className='maps-address-tools';
   var button=document.createElement('button');button.type='button';button.className='btn ghost';button.textContent='Search Google Maps';
-  var link=document.createElement('a');link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open in Maps';link.className='maps-open';link.hidden=true;
+  var link=document.createElement('a');link.target='_blank';link.rel='noopener noreferrer';link.textContent='Search directly in Google Maps';link.className='maps-open';link.hidden=true;
   var results=document.createElement('div');results.className='maps-results';results.setAttribute('aria-live','polite');panel.append(button,link,results);input.after(panel);
   var serial=0;
   function clear(){serial++;results.replaceChildren();button.disabled=false;link.hidden=!input.value.trim();link.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(input.value.trim());}
   input.addEventListener('input',clear);input.addEventListener('focus',clear);clear();
   link.addEventListener('click',function(e){if(!input.value.trim()){e.preventDefault();return;}link.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(input.value.trim());});
   button.onclick=async function(){
-   var query=input.value.trim();clear();if(!query){results.textContent='Enter a street, suburb or place first.';input.focus();return;}
+   var query=input.value.trim();clear();if(!query){input.focus();results.textContent='Enter a street, suburb or place first.';return;}
    if(input.readOnly){results.textContent='This address comes from the linked job. Open in Maps to verify it.';return;}
    var ticket=++serial;button.disabled=true;results.textContent='Searching Google Maps…';
    try{var data=await request(query);if(ticket!==serial||input.value.trim()!==query)return;
     results.replaceChildren();if(!Array.isArray(data.results)||!data.results.length){results.textContent='No matching address. Add the suburb or town, or open Maps.';return;}
     data.results.forEach(function(r){if(!r.address)return;var choice=document.createElement('button');choice.type='button';choice.className='maps-choice';choice.textContent=r.address+(r.partial?' (approximate match)':'');choice.onclick=function(){if(ticket!==serial||input.value.trim()!==query||input.readOnly)return;input.value=r.address;input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));results.textContent='Address selected. Confirm it in Maps if needed.';};results.append(choice);});
-   }catch(e){if(ticket===serial)results.textContent='Address lookup unavailable. Open in Maps or enter the address manually.';}finally{if(ticket===serial)button.disabled=false;}
+   }catch(e){if(ticket===serial){var reason=String(e&&e.message||'').replace(/[\r\n]/g,' ').slice(0,150);results.textContent='In-app address lookup unavailable'+(reason?' ('+reason+')':'')+'. Select Search directly in Google Maps, then copy the verified address back here.';link.hidden=false;link.focus();};}finally{if(ticket===serial)button.disabled=false;}
   };
  }
  window.fieldAddressSearch_=addressSearch;
