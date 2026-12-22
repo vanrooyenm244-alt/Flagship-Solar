@@ -82,7 +82,8 @@ function setup() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
 
   Object.keys(SHEETS).forEach(function (name) {
-    var sh = ss.getSheetByName(name) || ss.insertSheet(name);
+    var target = isPriceSheet_(name) ? SpreadsheetApp.openById(PRICE_BOOK_ID_) : ss;
+    var sh = target.getSheetByName(name) || target.insertSheet(name);
     var want = SHEETS[name];
     var lastCol = sh.getLastColumn();
     var have = lastCol ? sh.getRange(1, 1, 1, lastCol).getValues()[0] : [];
@@ -105,7 +106,7 @@ function setup() {
      .setValues(SEED_WORKERS.map(function (n) { return [n, 'Yes', now]; }));
   }
 
-  var pr = ss.getSheetByName('Prices');
+  var pr = sheet_('Prices');
   pr.setColumnWidth(5, 260); pr.setColumnWidth(11, 160);
   if (pr.getLastRow() < 2) { seedPrices_(); seedSuppliers_(); }
 
@@ -331,9 +332,12 @@ function withTimesheetContext_(company, callback) {
   finally { TIMESHEET_CONTEXT_=previous; }
 }
 
+var PRICE_BOOK_ID_ = '1nXhrDwAwxPb6nknKQSB6zPkFBYxPqa6n9a_7UBtHA7Q';
+function isPriceSheet_(name) { return name === 'Prices' || name === 'PriceUpdates'; }
 function sheet_(name) {
-  var ss = name==='Timesheets' ? timesheetSpreadsheet_() : SpreadsheetApp.getActiveSpreadsheet();
+  var ss = isPriceSheet_(name) ? SpreadsheetApp.openById(PRICE_BOOK_ID_) : (name==='Timesheets' ? timesheetSpreadsheet_() : SpreadsheetApp.getActiveSpreadsheet());
   var sh = ss.getSheetByName(name);
+  if (!sh && isPriceSheet_(name)) throw new Error('Configured price workbook is missing its '+name+' tab.');
   if (!sh && name==='Timesheets') throw new Error('Configured timesheet workbook is missing its Timesheets tab.');
   if (!sh) { setup(); sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name); }
   return sh;
