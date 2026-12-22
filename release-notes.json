@@ -1,7 +1,8 @@
 {
-  "version": "flagship-ops-v188-maps-connected",
+  "version": "flagship-ops-v189-sseg-connected",
   "date": "2026-12-22",
   "changes": [
+    "Connect Job Card PDF buttons to the actual PDF functions; incomplete SSEG reports download as clearly unsigned drafts.",
     "Connect address lookup to the app’s existing authenticated request bridge.",
     "Address search explains lookup failures and provides a direct Google Maps search fallback.",
     "Job Card details can seed a linked inspection without replacing existing results.",

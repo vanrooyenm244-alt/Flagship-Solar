@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="flagship-release" content="flagship-ops-v188-maps-connected">
+<meta name="flagship-release" content="flagship-ops-v189-sseg-connected">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1F4E79">
@@ -955,14 +955,14 @@ input::placeholder,textarea::placeholder{color:currentColor;opacity:.8}
       <div class="jc-types" id="jcTypes"></div>
       <div id="jcSections"></div></div>
       <div id="jcPhotosPane" class="hidden"><div class="jc-photo-head"><h3>Photos</h3><button class="btn" type="button" id="jcAddPhotos">+ Add Photos</button><input class="hidden" id="jcAddPhotosInput" type="file" accept="image/*" multiple></div><p class="hint">All job photos in one place. Tap a photo to view it full screen.</p><div id="jcPhotoGallery" class="jc-gallery"></div></div>
-      <div id="jcPdfPane" class="hidden"><h3>PDF report</h3><p class="hint">Generate or share the current professional Job Card report.</p><button class="btn" type="button" onclick="jcGeneratePdf_()">Generate PDF</button> <button class="btn ghost" type="button" onclick="jcSharePdf_()">Share PDF</button></div>
+      <div id="jcPdfPane" class="hidden"><h3>PDF report</h3><p class="hint">Generate or share the current professional Job Card report.</p><button class="btn" type="button" data-jc-report-action="pdf">Generate PDF</button> <button class="btn ghost" type="button" data-jc-report-action="share">Share PDF</button></div>
       <div class="jc-row-actions">
         <button class="btn ghost" id="jcSave" type="button">Save</button>
         <button class="btn" id="jcSubmit" type="button">Submit Job Card</button>
         <button class="btn ghost hidden" id="jcOpenInspection" type="button">Open inspection</button>
         <button class="btn ghost" id="jcPdf" type="button">Generate PDF</button>
         <button class="btn ghost" id="jcShare" type="button">Share PDF</button>
-        <button class="btn ghost" type="button" onclick="jcSsegGeneratePdf_()">Generate SSEG Test Report</button>
+        <button class="btn ghost" type="button" data-jc-report-action="sseg">Generate SSEG Test Report</button>
       </div>
       <div id="jcMsg" class="hint" style="margin-top:8px"></div>
       <div class="jc-sign"><h3 style="margin:0 0 5px">Client sign-off</h3><p class="hint">Customer signs with a finger on the phone after the work is complete.</p><canvas id="jcSignature" width="900" height="260"></canvas><div class="sigtools"><button class="btn ghost" id="jcSigClear" type="button">Clear signature</button><button class="btn ghost" id="jcSigDone" type="button">Save signature</button></div></div>
@@ -2043,7 +2043,7 @@ var JC_SSEG_FIELDS=[["1 — LOCATION",[["address","Physical address / building",
 function jcSsegForm_(){
  if(!jcHas_('fullsolar')&&!jcHas_('panels'))return '';
  var solar=(JC.sections&&JC.sections.fullsolar)||{},saved=(JC.sections&&JC.sections.sseg)||{};
- var html='<section class="jc-section"><h3>SSEG Test Report — Sections 1 to 5</h3><p class="hint">Fields are saved to this Job Card. Review all prefilled entries and measure tests; blanks are not compliant by default.</p><button class="btn" id="jcSsegGenerate" type="button" onclick="jcSsegGeneratePdf_()">Generate SSEG Test Report</button>';
+ var html='<section class="jc-section"><h3>SSEG Test Report — Sections 1 to 5</h3><p class="hint">Fields are saved to this Job Card. Review all prefilled entries and measure tests; blanks are not compliant by default.</p><button class="btn" id="jcSsegGenerate" type="button" data-jc-report-action="sseg">Generate SSEG Test Report</button>';
  JC_SSEG_FIELDS.forEach(function(group,i){html+='<details class="jc-sseg-group"'+(i===0?' open':'')+'><summary>'+esc(group[0])+'</summary><div class="jc-grid2">';group[1].forEach(function(f){
  var key=f[0],v=Object.prototype.hasOwnProperty.call(saved,key)?saved[key]:(key==='address'?JC.site||'':(key==='reportFor'?'AC / Inverter Combiner DB & DC/PV Combiner DB':solar[key]||''));
  html+='<div class="jc-field"><label>'+esc(f[1])+'</label><input data-jc-sseg="'+esc(key)+'" value="'+esc(v)+'" placeholder="Not yet recorded"><details class="jc-sseg-hint"><summary>ⓘ Test hint</summary><p>'+esc(f[2])+'</p></details></div>';
@@ -2405,12 +2405,13 @@ function ssegPdfBytes_(card,groups){
  objects[1]='<< /Type /Pages /Count '+pages.length+' /Kids ['+kids.join(' ')+'] >>';
  var pdf='%PDF-1.4\n',offsets=[0];objects.forEach(function(o,i){offsets.push(pdf.length);pdf+=(i+1)+' 0 obj\n'+o+'\nendobj\n';});var xref=pdf.length;pdf+='xref\n0 '+offsets.length+'\n0000000000 65535 f \n';offsets.slice(1).forEach(n=>{pdf+=String(n).padStart(10,'0')+' 00000 n \n';});pdf+='trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n';return pdf;
 }
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-jc-report-action]');if(!b)return;var a=b.getAttribute('data-jc-report-action');if(a==='sseg')jcSsegGeneratePdf_();else if(a==='pdf')jcGeneratePdf_();else if(a==='share')jcSharePdf_();});
 function jcSsegGeneratePdf_(){
  if(!JC)return;var card=JSON.parse(JSON.stringify(JC)),saved=(card.sections&&card.sections.sseg)||{},solar=(card.sections&&card.sections.fullsolar)||{};
  var required=['address','inverter','inverterKw','panelQty','strings','bonding','earthResistance','pvVoc','acInsulation','dcInsulation','polarity','electrician','registration'];
  var missing=required.filter(function(k){return !String(Object.prototype.hasOwnProperty.call(saved,k)?saved[k]:k==='address'?card.site:solar[k]||'').trim();});
- if(missing.length&&!confirm('There are '+missing.length+' important SSEG fields not completed. Generate an INCOMPLETE DRAFT for checking? It will not be certified.'))return;
- try{var pdf=ssegPdfBytes_(card,JC_SSEG_FIELDS);jcDownloadBlob_(new Blob([pdf],{type:'application/pdf'}),(card.number||'Job-Card')+'-SSEG-Test-Report-DRAFT.pdf');var msg=document.getElementById('jcMsg');if(msg)msg.textContent='SSEG draft PDF generated.';}catch(e){alert('SSEG report could not be generated: '+String(e.message||e));}
+ // Always create an unsigned draft. Incomplete results are explicitly marked Not recorded in the PDF.
+ try{var pdf=ssegPdfBytes_(card,JC_SSEG_FIELDS);jcDownloadBlob_(new Blob([pdf],{type:'application/pdf'}),(card.number||'Job-Card')+'-SSEG-Test-Report-DRAFT.pdf');var msg=document.getElementById('jcMsg');if(msg)msg.textContent=missing.length?'SSEG draft PDF generated. '+missing.length+' important fields are incomplete; verify before signing.':'SSEG draft PDF generated. Verification and signature still required.';}catch(e){alert('SSEG report could not be generated: '+String(e.message||e));}
 }
 
 function jcGeneratePdf_(){if(!JC)return;var b=document.getElementById('jcPdf');if(b)b.disabled=true;jcBuildPdf_().then(function(doc){var name=(JC.number||'Job-Card')+'-'+(JC.customer||'').replace(/[^A-Za-z0-9_-]+/g,'_')+'.pdf';doc.save(name);}).catch(function(e){alert('PDF could not be generated: '+String(e.message||e));}).finally(function(){if(b)b.disabled=false;});}
@@ -6694,7 +6695,7 @@ window.addEventListener("load",function(){QuoteJobCalendar.init({
 <script src="./ops-dashboard.js?release=flagship-ops-v151-attendance"></script>
 <script src="./ops-updates-v135.js?release=flagship-ops-v172-calendar-confirm"></script>
 
-<script src="./attendance-review.js?release=flagship-ops-v188-maps-connected"></script><nav id="fsBottomNav" class="fs-bottom-nav hidden" aria-label="Primary navigation">
+<script src="./attendance-review.js?release=flagship-ops-v189-sseg-connected"></script><nav id="fsBottomNav" class="fs-bottom-nav hidden" aria-label="Primary navigation">
   <button type="button" data-screen="screenHome" aria-label="Home"><span aria-hidden="true">⌂</span><small>Home</small></button>
   <button type="button" data-screen="screenCalendar" data-permission="calendar.view" aria-label="Calendar"><span aria-hidden="true">▦</span><small>Calendar</small></button>
   <button type="button" data-screen="screenProps" data-permission="proposals.view" aria-label="Estimates"><span aria-hidden="true">▤</span><small>Estimate</small></button>

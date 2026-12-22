@@ -1,5 +1,5 @@
 /* Atomic app shell. Versioned assets keep open pages consistent during updates. */
-const CACHE = 'flagship-ops-v188-maps-connected';
+const CACHE = 'flagship-ops-v189-sseg-connected';
 const SHELL = [
   "./app-calendar-tools.js?release=timetree-google-sync-v180",
   "./quote-job-calendar.js?release=20261104-step1-query",
@@ -27,7 +27,7 @@ const SHELL = [
   "./purchase-orders.js?release=flagship-ops-v151-attendance",
   "./po-inventory.js?release=flagship-ops-v151-attendance"
 ];
-SHELL.push("./attendance-review.js?release=flagship-ops-v188-maps-connected");
+SHELL.push("./attendance-review.js?release=flagship-ops-v189-sseg-connected");
 const REQUIRED = SHELL.filter(p=>/\.(?:js|css)(?:\?|$)/.test(p)||p==='./index.html'||p==='./');
 const MANUAL_GRANT_CACHE='manual-update-approval-flagship';
 async function requireManualUpdateApproval(){
