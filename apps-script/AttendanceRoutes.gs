@@ -3,6 +3,8 @@ function doGet(e){
  var p=e&&e.parameter||{},body={user:p.user,pass:p.pass,action:p.action,company:p.company,id:p.id,from:p.from,to:p.to,bookingId:p.bookingId,jobNo:p.jobNo};
  try{
   workCalendarPermissions_();
+  if(p.action==='hiQuoteCatalog')return out_(hiQuoteCatalogRead_(body));
+  if(p.action==='hiQuoteDraftList')return out_(hiQuoteDraftList_(body));
   if(p.action==='timeTreeGoogleStatus')return out_(ttGoogleAdminStatus_(body));
   if(p.action==='googleCalendarStatus')return out_(workGoogleStatus_(body));
   if(p.action==='quoteJob'||p.action==='hiQuoteJob')return out_(quoteJobRead_(body));
@@ -23,6 +25,7 @@ function doPost(e){
  var body={};try{body=JSON.parse(e&&e.postData&&e.postData.contents||'{}');}catch(ignore){return attendanceLegacyPost_(e);}
  try{
   workCalendarPermissions_();
+  if(body.action==='hiQuoteDraftSave')return out_(hiQuoteDraftSave_(body));
   if(body.action==='timeTreeGoogleStatus')return out_(ttGoogleAdminStatus_(body));
   if(body.action==='timeTreeGoogleReadSource'||body.action==='timeTreeGoogleSync')return out_(ttGoogleAdminAction_(body));
   if(body.action==='googleCalendarStatus')return out_(workGoogleStatus_(body));
