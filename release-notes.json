@@ -1,7 +1,11 @@
 {
-  "version": "flagship-ops-v185-timetree-read",
-  "date": "2026-12-18",
+  "version": "flagship-ops-v186-field-workflow",
+  "date": "2026-12-22",
   "changes": [
+    "Job Card details can seed a linked inspection without replacing existing results.",
+    "SSEG PDF downloads directly without external libraries.",
+    "Quote Builder has searchable categories, quantities and visible prices.",
+    "Google Maps address search and automatic foreground contrast.",
     "TimeTree full reconciliation uses local timezone conversion and compares existing JSON in bounded batches, avoiding thousands of redundant Google service calls. The full source archive and cursor safety are preserved.",
     "Attendance review JavaScript corrected and versioned for consistent offline loading. Approved corrections and cancellations refresh worker projections; identical pending submissions are idempotent.",
     "Calendar booking retries preserve pending assignment notifications; stock rejects invalid quantities; app shell cannot intercept other apps. Regression suite updated to validate dedicated data destinations and staging isolation.",

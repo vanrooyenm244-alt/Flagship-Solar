@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="flagship-release" content="flagship-ops-v185-timetree-read">
+<meta name="flagship-release" content="flagship-ops-v186-field-workflow">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1F4E79">
@@ -784,7 +784,24 @@ table.page{border-collapse:collapse}
   <script src="./supabase-config.js?release=flagship-ops-v151-attendance"></script>
   <script src="./supabase-client.js?release=flagship-ops-v151-attendance"></script>
   <script src="./timesheet-sync.js?release=flagship-ops-v151-attendance"></script>
-<script src="vendor/rrule.min.js?release=flagship-ops-v151-attendance"></script><script src="timetree-calendar.8f9594366230.js"></script><link rel="stylesheet" href="calendar-ui.6f647da4d4a8.css"><style>.dy.has-overtime,.dy.has-overtime .fl{background:#fff3a0!important;color:#172433!important}.dy.has-overtime input{background:#fffdf0;color:#172433}</style><link rel="stylesheet" href="./ops-theme.css?release=20261104-bottom-nav"><script defer src="./ops-theme.js?release=20261029"></script></head>
+<script src="vendor/rrule.min.js?release=flagship-ops-v151-attendance"></script><script src="timetree-calendar.8f9594366230.js"></script><link rel="stylesheet" href="calendar-ui.6f647da4d4a8.css"><style>.dy.has-overtime,.dy.has-overtime .fl{background:#fff3a0!important;color:#172433!important}.dy.has-overtime input{background:#fffdf0;color:#172433}</style><link rel="stylesheet" href="./ops-theme.css?release=20261104-bottom-nav"><script defer src="./ops-theme.js?release=20261029"></script><style>
+@media screen {
+[data-field-contrast]{color:var(--field-contrast)!important}
+.maps-address-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 10px;font-size:13px}
+.maps-address-tools .maps-open{color:inherit;text-decoration:underline;font-weight:600}
+.maps-results{flex-basis:100%;display:grid;gap:5px;white-space:normal}
+.maps-choice{width:100%;text-align:left;padding:9px 10px;border:1px solid var(--rule,var(--line,#a5adb5));border-radius:8px;background:var(--paper,var(--white,#fff));color:var(--ink,#18212b);cursor:pointer;font:inherit}
+input::placeholder,textarea::placeholder{color:currentColor;opacity:.8}
+}
+
+@media screen{
+#qbCats{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.qb-cat,.inspection-card-link{border:1px solid var(--rule,#85909b);background:var(--paper,#fff);color:var(--ink,#172536);border-radius:8px;padding:8px 10px;font:inherit;cursor:pointer}
+.qb-cat.on{background:#1f4e79;color:#fff;border-color:#1f4e79;font-weight:bold}
+.inspection-card-link{display:block;text-align:left;width:100%;margin:5px 0}
+.qb-unit-price{font-size:13px;font-weight:700;margin-top:4px}
+}
+</style></head>
 <body>
 
 
@@ -878,6 +895,7 @@ table.page{border-collapse:collapse}
     <p class="hint">Start an inspection here. It saves as you work; export the finished report to PDF.</p>
     <button class="btn" type="button" id="btnNew" style="width:100%;padding:15px">+ Start a new inspection</button>
     <div class="joblist" id="joblist"></div>
+    <h3>From a Job Card</h3><div id="inspectionLinkedCards"></div>
   </section>
 </div>
 
@@ -941,6 +959,7 @@ table.page{border-collapse:collapse}
       <div class="jc-row-actions">
         <button class="btn ghost" id="jcSave" type="button">Save</button>
         <button class="btn" id="jcSubmit" type="button">Submit Job Card</button>
+        <button class="btn ghost hidden" id="jcOpenInspection" type="button">Open inspection</button>
         <button class="btn ghost" id="jcPdf" type="button">Generate PDF</button>
         <button class="btn ghost" id="jcShare" type="button">Share PDF</button>
         <button class="btn ghost" type="button" onclick="jcSsegGeneratePdf_()">Generate SSEG Test Report</button>
@@ -1088,8 +1107,8 @@ table.page{border-collapse:collapse}
     </div>
     <div class="qbcard">
       <h3 style="margin:0 0 8px">Add from price list</h3>
-      <input class="search" id="qbSearch" placeholder="Search e.g. 16kw inverter, 25mm pipe, pump..." autocomplete="off">
-      <div id="qbResults"></div>
+      <input class="search" id="qbSearch" placeholder="Search e.g. Schneider 10A S/P breaker, 25mm pipe" autocomplete="off">
+      <div id="qbCats" aria-label="Price categories"></div><div id="qbResultStatus" class="hint" role="status"></div><div id="qbResults"></div>
       <div class="addform" style="margin-top:10px"><h3 style="margin:0">Custom line</h3><div class="qbgrid"><div><label>Description</label><input id="qbCustomDesc" placeholder="Installation / labour / other"></div><div><label>Unit price excl VAT</label><input id="qbCustomPrice" type="number" step="0.01" inputmode="decimal"></div></div><button class="btn" id="qbCustomAdd" type="button" style="margin-top:8px">Add custom line</button></div>
     </div>
     <div class="qbcard">
@@ -1647,7 +1666,7 @@ function collect(){
     sevs.push(pick);
   }
   var tests={},pv={};document.querySelectorAll('#screenReport [data-ins-test]').forEach(function(el){tests[el.getAttribute('data-ins-test')]=el.value||'';});document.querySelectorAll('#screenReport [data-ins-pv]').forEach(function(el){pv[el.getAttribute('data-ins-pv')]=el.value||'';});
-  return {version:3,fields:fields,grids:grids,tests:tests,pv:pv,summary:inspectionSummary_(),updatedAt:Date.now()};
+  return {version:3,sourceJobId:currentId&&currentId.indexOf("inspection-from-")===0?currentId.slice(16):"",fields:fields,grids:grids,tests:tests,pv:pv,summary:inspectionSummary_(),updatedAt:Date.now()};
 }
 
 function apply(data){
@@ -1657,12 +1676,10 @@ function apply(data){
     var arr=(data&&data.grids&&data.grids[g])||defaultsFor(gs[g]);
     for(var s=0;s<arr.length;s++) gs[g].appendChild(makeSlot(arr[s].cap,arr[s].sans,arr[s].img));
   }
-  if(data&&data.fields){
-    var eds=document.querySelectorAll('#screenReport [data-f]');
-    for(var i=0;i<eds.length && i<data.fields.length;i++) setText(eds[i], htmlToText(data.fields[i]));
-  }
-  if(data&&data.tests)document.querySelectorAll('#screenReport [data-ins-test]').forEach(function(el){el.value=data.tests[el.getAttribute('data-ins-test')]||'';});
-  if(data&&data.pv)document.querySelectorAll('#screenReport [data-ins-pv]').forEach(function(el){el.value=data.pv[el.getAttribute('data-ins-pv')]||'';});
+  var eds=document.querySelectorAll('#screenReport [data-f]');
+  for(var i=0;i<eds.length;i++)setText(eds[i],data&&data.fields&&i<data.fields.length?htmlToText(data.fields[i]):i===4?'Flagship Solar':i===7?'+27 71 527 3924 | info@flagshipsolar.co.za':'');
+  document.querySelectorAll('#screenReport [data-ins-test]').forEach(function(el){el.value=data&&data.tests&&data.tests[el.getAttribute('data-ins-test')]||'';});
+  document.querySelectorAll('#screenReport [data-ins-pv]').forEach(function(el){el.value=data&&data.pv&&data.pv[el.getAttribute('data-ins-pv')]||'';});
   renderInspectionRemedial_();
   /* fills the section numbers and clears any leftover export filter */
   applyDisc('ESP');
@@ -2142,7 +2159,7 @@ function jcAllPhotos_(){var out=[];if(!JC)return out;function walk(x,label){if(!
 function jcShowTab_(name){['details','photos','pdf'].forEach(function(n){var p=document.getElementById('jc'+n.charAt(0).toUpperCase()+n.slice(1)+'Pane');if(p)p.classList.toggle('hidden',n!==name);});document.querySelectorAll('#jcTabs [data-jc-tab]').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-jc-tab')===name);});if(name==='photos')jcRenderGallery_();}
 function jcRenderGallery_(){var box=document.getElementById('jcPhotoGallery'),a=jcAllPhotos_(),c=document.getElementById('jcPhotoTabCount');if(c)c.textContent='('+a.length+')';if(!box)return;box.innerHTML=a.length?a.map(function(x,i){return '<button type="button" class="gphoto" data-jc-view="'+i+'"><img src="'+x.photo.img+'" alt=""><span class="gcap">'+esc(x.label)+'</span></button>';}).join(''):'<div class="empty-state">No photos yet. Add site photos above.</div>';box.querySelectorAll('[data-jc-view]').forEach(function(b){b.onclick=function(){var x=a[Number(b.getAttribute('data-jc-view'))],v=document.createElement('div');v.className='jc-viewer';v.innerHTML='<img src="'+x.photo.img+'" alt=""><button type="button" aria-label="Close">×</button>';v.querySelector('button').onclick=function(){v.remove();};v.onclick=function(e){if(e.target===v)v.remove();};document.body.appendChild(v);};});}
 function jcBindTabs_(){document.querySelectorAll('#jcTabs [data-jc-tab]').forEach(function(b){b.onclick=function(){jcShowTab_(b.getAttribute('data-jc-tab'));};});var add=document.getElementById('jcAddPhotos'),inp=document.getElementById('jcAddPhotosInput');if(add&&inp){add.onclick=function(){inp.click();};inp.onchange=function(){var files=Array.prototype.slice.call(inp.files||[]);if(!files.length)return;var sec=JC.types[0]||'custom';if(!JC.sections[sec])JC.sections[sec]={};if(!JC.sections[sec].evidence)JC.sections[sec].evidence=[];var done=0;files.forEach(function(f){if(f.type.indexOf('image/')!==0){done++;return;}shrink(f,function(url){JC.sections[sec].evidence.push({note:'',photo:{img:url,cap:''}});done++;if(done===files.length){JC.status='DRAFT';jcSaveLocal_();jcRenderGallery_();jcRenderSections_();}});});};}}
-function jcRenderAll_(){if(!JC)return;jcBindTabs_();document.getElementById('jcNoHead').textContent=JC.number||'';document.getElementById('jcCustomer').value=JC.customer||'';document.getElementById('jcSite').value=JC.site||'';document.getElementById('jcDate').value=JC.date||'';document.getElementById('jcTechs').value=JC.technicians||'';jcRenderTypes_();jcRenderSections_();jcInitSignature_();var h=document.getElementById('jcStatusHead');h.textContent=JC.status==='DRAFT'?'Draft':JC.status.charAt(0)+JC.status.slice(1).toLowerCase();h.className='jc-status '+JC.status.toLowerCase();jcRenderReport_();jcRenderGallery_();}
+function jcRenderAll_(){if(!JC)return;document.getElementById("jcOpenInspection").classList.toggle("hidden",!hasPermission_("inspections.view"));jcBindTabs_();document.getElementById('jcNoHead').textContent=JC.number||'';document.getElementById('jcCustomer').value=JC.customer||'';document.getElementById('jcSite').value=JC.site||'';document.getElementById('jcDate').value=JC.date||'';document.getElementById('jcTechs').value=JC.technicians||'';jcRenderTypes_();jcRenderSections_();jcInitSignature_();var h=document.getElementById('jcStatusHead');h.textContent=JC.status==='DRAFT'?'Draft':JC.status.charAt(0)+JC.status.slice(1).toLowerCase();h.className='jc-status '+JC.status.toLowerCase();jcRenderReport_();jcRenderGallery_();}
 function jcBindCommon_(){['jcCustomer','jcSite','jcDate','jcTechs'].forEach(function(id){var e=document.getElementById(id);e.oninput=function(){JC.customer=document.getElementById('jcCustomer').value;JC.site=document.getElementById('jcSite').value;JC.date=document.getElementById('jcDate').value;JC.technicians=document.getElementById('jcTechs').value;jcRenderReport_();jcScheduleSave_();};});}
 
 function jcInitSignature_(){
@@ -2368,53 +2385,32 @@ function jcBuildPdf_(){
   });
 }
 
+/* Standalone SSEG PDF, independent of CDN and canvas. */
+function ssegPdfBytes_(card,groups){
+ var saved=(card.sections&&card.sections.sseg)||{},solar=(card.sections&&card.sections.fullsolar)||{};
+ function get(k){if(Object.prototype.hasOwnProperty.call(saved,k))return String(saved[k]||'');if(k==='address')return card.site||'';if(k==='reportFor')return 'AC / Inverter Combiner DB & DC/PV Combiner DB';return String(solar[k]||'');}
+ var pages=[],commands=[],y=780;
+ function pdfText(v){return String(v||'').replace(/Ω/g,'ohm').replace(/→/g,' to ').replace(/[\u2010-\u2015]/g,'-').replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/[^\x20-\x7e\xa0-\xff]/g,'?').replace(/[\\()]/g,'\\$&').replace(/[\xa0-\xff]/g,function(c){return '\\'+c.charCodeAt(0).toString(8).padStart(3,'0');});}
+ function write(line,size,bold){if(y<55){pages.push(commands);commands=[];y=780;}commands.push('BT /'+(bold?'F2':'F1')+' '+size+' Tf 40 '+y+' Td ('+pdfText(line)+') Tj ET');y-=size+5;}
+ function wrap(v,len){return String(v||'Not recorded').split(/\r?\n/).flatMap(function(line){var out=[],word='';line.split(/\s+/).forEach(function(w){while(w.length>len){if(word){out.push(word);word='';}out.push(w.slice(0,len));w=w.slice(len);}if(word&&word.length+w.length+1>len){out.push(word);word='';}word+=(word?' ':'')+w;});out.push(word);return out;});}
+ function field(label,v){if(y<95){pages.push(commands);commands=[];y=780;}wrap(label,75).forEach(l=>write(l,10,true));wrap(v,75).forEach(function(l){write(l,10,false);});y-=3;}
+ write('ADDITIONAL TEST REPORT FOR SSEG',16,true);write('Photovoltaic installations - DRAFT',12,true);
+ write('Subject to verification and signature by the registered person.',10,false);
+ field('Job Card / customer',String(card.number||'')+' | '+String(card.customer||''));field('Certificate of Compliance (CoC) No.',get('cocNumber'));field('Date of issue',get('issueDate'));field('Test report for DB / Supply',get('reportFor'));
+ groups.forEach(function(group,i){if(y<110){pages.push(commands);commands=[];y=780;}y-=7;write('SECTION '+(i+1)+' - '+group[0].replace(/^[0-9]+\s+[—-]\s+/,''),12,true);group[1].forEach(function(f){if(i===0&&['cocNumber','issueDate'].indexOf(f[0])>=0)return;if(i===1&&f[0]==='reportFor')return;field(f[1],get(f[0]));});});
+ y-=8;write('REGISTERED PERSON DECLARATION',12,true);wrap('Actual measurements must be verified and signed by the registered person. Blank results are not compliant. This draft is not a CoC.',75).forEach(l=>write(l,10,false));field('Registered person signature','NOT SIGNED');
+ if(commands.length)pages.push(commands);
+ var objects=['<< /Type /Catalog /Pages 2 0 R >>','', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'],kids=[];
+ pages.forEach(function(lines,i){var pageId=objects.length+1,streamId=pageId+1;kids.push(pageId+' 0 R');var stream=lines.join('\n')+'\nBT /F1 9 Tf 40 25 Td (SSEG DRAFT | Page '+(i+1)+' of '+pages.length+') Tj ET\n';objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents '+streamId+' 0 R >>','<< /Length '+stream.length+' >>\nstream\n'+stream+'endstream');});
+ objects[1]='<< /Type /Pages /Count '+pages.length+' /Kids ['+kids.join(' ')+'] >>';
+ var pdf='%PDF-1.4\n',offsets=[0];objects.forEach(function(o,i){offsets.push(pdf.length);pdf+=(i+1)+' 0 obj\n'+o+'\nendobj\n';});var xref=pdf.length;pdf+='xref\n0 '+offsets.length+'\n0000000000 65535 f \n';offsets.slice(1).forEach(n=>{pdf+=String(n).padStart(10,'0')+' 00000 n \n';});pdf+='trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n';return pdf;
+}
 function jcSsegGeneratePdf_(){
- if(!JC)return;
- var button=document.getElementById('jcSsegGenerate');
- var saved=(JC.sections&&JC.sections.sseg)||{},solar=(JC.sections&&JC.sections.fullsolar)||{};
- function get(k){if(Object.prototype.hasOwnProperty.call(saved,k))return String(saved[k]||'');if(k==='address')return JC.site||'';if(k==='reportFor')return 'AC / Inverter Combiner DB & DC/PV Combiner DB';return String(solar[k]||'');}
+ if(!JC)return;var card=JSON.parse(JSON.stringify(JC)),saved=(card.sections&&card.sections.sseg)||{},solar=(card.sections&&card.sections.fullsolar)||{};
  var required=['address','inverter','inverterKw','panelQty','strings','bonding','earthResistance','pvVoc','acInsulation','dcInsulation','polarity','electrician','registration'];
- var missing=required.filter(function(k){return !get(k).trim();});
- if(missing.length&&!confirm('There are '+missing.length+' important SSEG fields not completed: '+missing.join(', ')+'.\n\nGenerate an INCOMPLETE DRAFT for checking? It will not be certified.'))return;
- if(button){button.disabled=true;button.textContent='Generating SSEG report...';}
- jcLoadPdfLibs_().then(function(){
-   var doc=new window.jspdf.jsPDF({orientation:'p',unit:'mm',format:'a4'}),W=190,left=10,top=11,bottom=279,y=top,page=1;
-   function line(){doc.setDrawColor(160,165,171);doc.line(left,y,200,y);}
-   function pageBreak(h){if(y+h>bottom){doc.addPage();page++;y=top+5;}}
-   function textWrap(v,x,w,fs){doc.setFontSize(fs||8);return doc.splitTextToSize(String(v||'—'),w);}
-   function row(label,value,unit){pageBreak(9);var l=textWrap(label,left+2,91,7.3),v=textWrap(value||'',left+106,80,7.6);var height=Math.max(7,3+Math.max(l.length,v.length)*3.6);pageBreak(height);
-     doc.setDrawColor(198,202,207);doc.rect(left,y,W,height);doc.line(left+103,y,left+103,y+height);
-     doc.setFont('helvetica','normal');doc.setTextColor(30,37,44);doc.setFontSize(7.3);doc.text(l,left+2,y+3.9);
-     doc.setFont('helvetica','bold');doc.setFontSize(7.6);doc.text(v,left+106,y+3.9);
-     if(unit){doc.setFontSize(6.5);doc.text(unit,198,y+3.8,{align:'right'});}y+=height;}
-   function heading(t){pageBreak(14);y+=2;doc.setFillColor(232,236,240);doc.rect(left,y,W,7,'F');doc.setTextColor(30,39,47);doc.setFont('helvetica','bold');doc.setFontSize(9);doc.text(t,left+2,y+5);y+=8;}
-   function note(t){pageBreak(10);doc.setFont('helvetica','normal');doc.setFontSize(6.6);doc.setTextColor(88,94,103);var lines=doc.splitTextToSize(t,W-4);doc.text(lines,left+2,y+3);y+=lines.length*3+3;doc.setTextColor(0);}
-   function flags(){doc.setFont('helvetica','bold');doc.setFontSize(7);doc.setTextColor(130,38,38);doc.text('DRAFT - SUBJECT TO VERIFICATION / SIGNATURE',200,10,{align:'right'});doc.setTextColor(0);}
-   doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('ADDITIONAL TEST REPORT for SSEG',left,top);
-   y+=5;doc.setFont('helvetica','normal');doc.setFontSize(8);doc.text('(Photovoltaic Installations)',left,y);y+=5;
-   flags();
-   row('Certificate of Compliance (CoC) No.',get('cocNumber'));
-   row('Date of issue',get('issueDate'));
-   row('Test report for DB / Supply',get('reportFor'));
-   note('NOTE: Installation and test results must be verified by a registered person. This additional report does not replace the electrical CoC.');
-   JC_SSEG_FIELDS.forEach(function(group,i){
-     heading('SECTION '+(i+1)+' - '+group[0].replace(/^[0-9]+\s+[—-]\s+/,'').toUpperCase());
-     if(i===3){
-       note('Mark inspections and record the actual measured results. Blank values are NOT automatically compliant.');
-     }
-     group[1].forEach(function(f){
-       if(i===0&&['cocNumber','issueDate'].indexOf(f[0])>=0)return;
-       if(i===1&&f[0]==='reportFor')return;
-       row(f[1],get(f[0]));
-     });
-   });
-   heading('SECTION 5 - RESPONSIBILITY / DECLARATION');
-   note('The registered person must inspect and test the installation, verify every result, and sign the legally required declaration. This automatically generated copy is not signed.');
-   row('Registered person signature','NOT SIGNED');
-   var pages=doc.getNumberOfPages();
-   for(var p=1;p<=pages;p++){doc.setPage(p);doc.setDrawColor(200);doc.line(10,285,200,285);doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(90);doc.text('SSEG Additional Test Report  |  '+(JC.number||''),10,289);doc.text('Page '+p+' of '+pages,200,289,{align:'right'});}
-   doc.save((JC.number||'Job-Card')+'-SSEG-Test-Report-DRAFT.pdf');
- }).catch(function(err){alert('SSEG report could not be generated: '+String(err.message||err));}).finally(function(){if(button){button.disabled=false;button.textContent='Generate SSEG Test Report';}});
+ var missing=required.filter(function(k){return !String(Object.prototype.hasOwnProperty.call(saved,k)?saved[k]:k==='address'?card.site:solar[k]||'').trim();});
+ if(missing.length&&!confirm('There are '+missing.length+' important SSEG fields not completed. Generate an INCOMPLETE DRAFT for checking? It will not be certified.'))return;
+ try{var pdf=ssegPdfBytes_(card,JC_SSEG_FIELDS);jcDownloadBlob_(new Blob([pdf],{type:'application/pdf'}),(card.number||'Job-Card')+'-SSEG-Test-Report-DRAFT.pdf');var msg=document.getElementById('jcMsg');if(msg)msg.textContent='SSEG draft PDF generated.';}catch(e){alert('SSEG report could not be generated: '+String(e.message||e));}
 }
 
 function jcGeneratePdf_(){if(!JC)return;var b=document.getElementById('jcPdf');if(b)b.disabled=true;jcBuildPdf_().then(function(doc){var name=(JC.number||'Job-Card')+'-'+(JC.customer||'').replace(/[^A-Za-z0-9_-]+/g,'_')+'.pdf';doc.save(name);}).catch(function(e){alert('PDF could not be generated: '+String(e.message||e));}).finally(function(){if(b)b.disabled=false;});}
@@ -2464,7 +2460,45 @@ function jcSharePdf_(){
   }).finally(function(){if(b)b.disabled=false;});
 }
 
-document.getElementById('jcSave').addEventListener('click',function(){jcSaveLocal_();jcRenderReport_();});document.getElementById('jcSubmit').addEventListener('click',jcSubmit_);document.getElementById('jcPdf').addEventListener('click',jcGeneratePdf_);document.getElementById('jcShare').addEventListener('click',jcSharePdf_);
+document.getElementById('jcSave').addEventListener('click',function(){jcSaveLocal_();jcRenderReport_();});document.getElementById('jcSubmit').addEventListener('click',jcSubmit_);document.getElementById('jcPdf').addEventListener('click',jcGeneratePdf_);document.getElementById('jcOpenInspection').addEventListener('click',function(){inspectionFromCard_(JC);});document.getElementById('jcShare').addEventListener('click',jcSharePdf_);
+
+/* Reuse central Job Cards without overwriting inspection findings or adding duplicate reports. */
+function inspectionCardSeed_(card){
+ var s=card.sections||{},pv=s.fullsolar||{},c=s.coc||{},ss=s.sseg||{};
+ function first(){for(var i=0;i<arguments.length;i++)if(arguments[i]!=null&&String(arguments[i]).trim()!=='')return String(arguments[i]);return '';}
+ var tests={ln:first(c.ln),le:first(c.le),ne:first(c.ne),earthResistance:first(ss.earthResistance),bonding:first(ss.bonding,pv.earthBonding),loop:first(c.loop),insulation:first(ss.acInsulation)};
+ var solar={inverter:first(pv.inverter,ss.inverter),inverterSerial:first(pv.inverterSerial,c.inverterSerial),battery:first(pv.battery),batterySerials:first(pv.batterySerials,c.batterySerial),modules:[first(pv.panels),first(pv.panelQty)].filter(Boolean).join(' × '),strings:first(pv.strings,ss.strings),voc:first(pv.pvVoc,ss.pvVoc),current:first(pv.pvCurrent),acVoltage:first(pv.acVoltage),frequency:first(pv.gridFrequency),dcProtection:first(pv.dcProtection),acProtection:first(pv.acProtection),bonding:first(pv.earthBonding,ss.bonding),gridCode:first(pv.gridCode)};
+ return {fields:[card.site||'',card.customer||'',card.date||'',card.number||'','Flagship Solar',card.technicians||'',first(ss.registration),'+27 71 527 3924 | info@flagshipsolar.co.za',first(c.snags,pv.work)],tests:tests,pv:solar};
+}
+function inspectionLinkedId_(id){return 'inspection-from-'+id;}
+function inspectionFromCard_(card){
+ if(!card||!card.id||!ME||!hasPermission_('inspections.view')||!hasPermission_('job_cards.view'))return Promise.resolve(false);
+ var owner=ME,id=inspectionLinkedId_(card.id);
+ return get1('jobs',id).then(function(existing){
+  if(ME!==owner)return false;
+  if(existing)return openJob(id);
+  var seed=inspectionCardSeed_(card);
+  // Start only once from the source. Later edits to either record never overwrite existing findings.
+  var fields=Array.from(document.querySelectorAll('#screenReport [data-f]')).map(function(el,i){return seed.fields[i]||'';});
+  return put('jobs',{id:id,title:card.site||card.customer||card.number||'Linked inspection',updated:Date.now(),data:{version:3,fields:fields,tests:seed.tests,pv:seed.pv,sourceJobId:card.id}}).then(function(){if(ME===owner)return openJob(id);});
+ }).catch(function(e){alert('Could not open linked inspection: '+String(e.message||e));});
+}
+function inspectionRenderLinkedCards_(){
+ var box=document.getElementById('inspectionLinkedCards');if(!box)return;
+ box.replaceChildren();if(!ME||!hasPermission_('job_cards.view'))return;
+ var owner=ME;box.textContent='Loading authorized Job Cards…';
+ apiGet({action:'jobCards',company:'Flagship Solar'}).then(function(r){
+  if(ME!==owner)return;box.replaceChildren();
+  var cards=(r.jobCards||[]).map(function(x){return x.data;}).filter(function(x){return x&&x.id&&x.sections&&x.company!=='Hi Service';});
+  if(!cards.length){box.textContent='No submitted Job Cards available.';return;}
+  var search=document.createElement('input');search.type='search';search.placeholder='Search Job Card, customer or address';search.className='search';box.append(search);
+  var list=document.createElement('div');box.append(list);
+  function render(){list.replaceChildren();var q=search.value.toLowerCase().trim(),matches=cards.filter(function(card){return [card.number,card.customer,card.site].join(' ').toLowerCase().includes(q);});matches.slice(0,50).forEach(function(card){
+    var button=document.createElement('button');button.type='button';button.className='inspection-card-link';button.textContent=[card.number,card.customer,card.site].filter(Boolean).join(' · ');button.onclick=function(){if(ME===owner)inspectionFromCard_(card);};list.append(button);
+   });if(!matches.length)list.textContent='No matching Job Cards.';else if(matches.length>50){var hint=document.createElement('p');hint.className='hint';hint.textContent='Showing first 50. Search to narrow the list.';list.append(hint);}}
+  search.addEventListener('input',render);render();
+ }).catch(function(){if(ME===owner)box.textContent='Could not load central Job Cards. Open a saved Job Card directly to create its inspection.';});
+}
 
 function showJobs(){if(!hasPermission_('inspections.view')){showHome();return;}
   currentId=null;
@@ -2473,6 +2507,7 @@ function showJobs(){if(!hasPermission_('inspections.view')){showHome();return;}
   document.getElementById('savedTag').textContent='inspections';
   show('screenJobs');
   renderJobs();
+  inspectionRenderLinkedCards_();
 }
 
 function renderJobs(){
@@ -5333,35 +5368,68 @@ function qbSave(){
 }
 window.FlagshipQuoteBridge={read:apiGet,request:api,getQuote:function(){return QB;},save:qbSave};
 function qbLoadPrices(){
-  if(PRICES&&PRICES.length){ QB.prices=PRICES; qbRenderResults(); return; }
-  apiGet({action:'prices'}).then(function(j){ QB.prices=j.prices||[]; qbRenderResults(); put('cfg',{id:'pricecache',list:QB.prices}).catch(function(){}); }).catch(function(){
-    get1('cfg','pricecache').then(function(c){ QB.prices=(c&&c.list)||[]; qbRenderResults(); });
-  });
+ var owner=ME,draft=QB;QB_LOADING=true;QB_PRICE_MESSAGE='';draft.prices=PRICES&&PRICES.length?PRICES:(draft.prices||[]);qbRenderResults();
+ if(!draft.prices.length)get1('cfg','pricecache').then(function(c){if(ME===owner&&QB===draft&&QB_LOADING&&!draft.prices.length){draft.prices=(c&&c.list)||[];qbRenderResults();}}).catch(function(){});
+ apiGet({action:'prices'}).then(function(j){if(ME!==owner||QB!==draft)return;if(!Array.isArray(j.prices))throw Error('Invalid prices');draft.prices=j.prices;PRICES=j.prices;QB_LOADING=false;qbRenderResults();put('cfg',{id:'pricecache',list:draft.prices}).catch(function(){});}).catch(function(){if(ME!==owner||QB!==draft)return;get1('cfg','pricecache').then(function(c){if(ME!==owner||QB!==draft)return;if(!draft.prices.length)draft.prices=(c&&c.list)||[];QB_LOADING=false;QB_PRICE_MESSAGE=draft.prices.length?'Offline cached prices':'Price list unavailable';qbRenderResults();}).catch(function(){if(ME===owner&&QB===draft){QB_LOADING=false;QB_PRICE_MESSAGE='Price list unavailable';qbRenderResults();}});});
 }
 function qbRenderAll(){
   document.getElementById('qbClient').value=QB.client||''; document.getElementById('qbTitle').value=QB.title||'';
   document.getElementById('qbRef').value=QB.ref||''; document.getElementById('qbExpiry').value=QB.expiry||'';
-  document.getElementById('qbSearch').value=''; document.getElementById('qbStatus').innerHTML=''; qbRenderResults(); qbRenderLines();
+  QB_CAT='';QB_LIMIT=40;document.getElementById('qbSearch').value=''; document.getElementById('qbStatus').innerHTML=''; qbRenderResults(); qbRenderLines();
   document.getElementById('qbXeroPicked').textContent=QB.xeroContact?'Xero customer: '+QB.xeroContact.name:'';
 }
-function qbRenderResults(){
-  var box=document.getElementById('qbResults'); if(!box) return; var q=(document.getElementById('qbSearch').value||'').trim().toLowerCase();
-  var words=q?q.split(/\s+/):[]; var list=(QB.prices||[]).filter(function(p){return p.active!==false;});
-  if(words.length) list=list.filter(function(p){var h=((p.description||'')+' '+(p.code||'')+' '+(p.category||'')+' '+(p.supplier||'')+' '+(p.unit||'')).toLowerCase(); return words.every(function(w){return h.indexOf(w)>=0;});});
-  list=list.slice(0,30); box.innerHTML='';
-  if(!list.length){box.innerHTML='<div class="no-res">'+(q?'Nothing matched.':'Start typing to find an item.')+'</div>';return;}
-  list.forEach(function(p){
-    var d=document.createElement('div'); d.className='qbresult';
-    var unit=(Number(p.sell)||0)+(Number(p.install)||0);
-    d.innerHTML='<div><b>'+esc(p.description)+'</b><div class="qbmeta">'+esc(p.code||'')+' · '+esc(p.category||'')+' · '+esc(p.unit||'each')+'</div></div><div class="qbadd"><input type="number" min="0.01" step="0.01" value="1"><button class="btn" type="button">Add</button></div>';
-    d.querySelector('button').addEventListener('click',function(){var qty=Number(d.querySelector('input').value)||1; qbAdd(p,qty);});
-    box.appendChild(d);
-  });
+var QB_CAT='',QB_LIMIT=40,QB_LOADING=false,QB_PRICE_MESSAGE='';
+function qbNormalize_(s){
+ return String(s||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'')
+  .replace(/\bs\s*[\/.-]?\s*p\b|\bsingle[ -]pole\b|\b1\s*p\b/g,' 1p ').replace(/\bd\s*[\/.-]?\s*p\b|\bdouble[ -]pole\b|\b2\s*p\b/g,' 2p ')
+  .replace(/(\d+)\s*(amps?|amperes?|a)\b/g,'$1a').replace(/(\d+)\s*(kw|mm|ka|v|w)\b/g,'$1$2').replace(/[^a-z0-9]+/g,' ').trim();
 }
+function qbCategory_(p){
+ var category=String(p.category||'Other'),s=String(p.description||'').toLowerCase();
+ if(!/^(other|consumable|electrical|electrical equipment)$/i.test(category))return category;
+ if(/earth leakage|\brcd\b|\brcbo\b|\brccb\b/.test(s))return 'Earth leakage / RCD';
+ if(/circuit breaker|\bmcb\b|\bmccb\b|\bbreaker\b/.test(s))return 'Circuit breakers';
+ if(/surge protect|\bspd\b/.test(s))return 'Surge protection';
+ if(/isolator|disconnect|change.?over/.test(s))return 'Isolators / changeovers';
+ if(/\bdb\b|distribution board|enclosure|consumer unit/.test(s))return 'DB boards & enclosures';
+ if(/\bcable\b|\bwire\b|\blug\b|conduit|trunking/.test(s))return 'Cable & wiring';
+ if(/switch|socket|plug|dimmer/.test(s))return 'Switches & sockets';
+ if(/pipe|valve|fitting|plumb|geyser|tap|pump/.test(s))return 'Plumbing & pumps';
+ return category;
+}
+function qbMatch_(p,q){
+ var normalized=qbNormalize_(q);if(!normalized)return true;
+ var raw=[p.description,p.code,p.category,p.supplier,p.unit,qbCategory_(p)].join(' '),h=qbNormalize_(raw);
+ var compact=String(p.code||'').toLowerCase().replace(/[^a-z0-9]/g,''),queryCompact=String(q||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+ if(queryCompact.length>=4&&compact.includes(queryCompact))return true;
+ // Keep numeric specifications exact: 10A must not return 110A or 100A.
+ return normalized.split(' ').every(function(w){return /^\d+(?:a|kw|mm|ka|v|w|p)$/.test(w)?h.split(' ').includes(w):h.includes(w);});
+}
+function qbRenderResults(){
+ var box=document.getElementById('qbResults'),catBox=document.getElementById('qbCats'),status=document.getElementById('qbResultStatus');if(!box||!catBox)return;
+ var q=(document.getElementById('qbSearch').value||'').trim(),all=(QB.prices||[]).filter(p=>p.active!==false),counts=new Map();
+ all.forEach(p=>{var c=qbCategory_(p);counts.set(c,(counts.get(c)||0)+1);});
+ if(QB_CAT&&!counts.has(QB_CAT))QB_CAT='';
+ catBox.replaceChildren();
+ [['',all.length]].concat(Array.from(counts).sort((a,b)=>a[0].localeCompare(b[0]))).forEach(function(pair){
+  var b=document.createElement('button');b.type='button';b.className='qb-cat'+(QB_CAT===pair[0]?' on':'');b.setAttribute('aria-pressed',String(QB_CAT===pair[0]));b.textContent=(pair[0]||'All')+' ('+pair[1]+')';b.onclick=function(){QB_CAT=pair[0];QB_LIMIT=40;qbRenderResults();};catBox.append(b);
+ });
+ var list=all.filter(p=>(!QB_CAT||qbCategory_(p)===QB_CAT)&&qbMatch_(p,q));
+ list.sort(function(a,b){var rank=p=>String(p.code||'').toLowerCase()===q.toLowerCase()?0:1;return rank(a)-rank(b)||String(a.description||'').localeCompare(String(b.description||''));});
+ box.replaceChildren();status.textContent=(QB_LOADING?'Refreshing price list · ':'')+list.length+' matching item'+(list.length===1?'':'s')+(QB_PRICE_MESSAGE?' · '+QB_PRICE_MESSAGE:'');
+ if(!list.length){box.textContent=QB_LOADING?'Loading price list…':q?'No matches. Try another search or All categories.':'No prices available.';return;}
+ list.slice(0,QB_LIMIT).forEach(function(p){
+  var d=document.createElement('div');d.className='qbresult';var unit=(Number(p.sell)||0)+(Number(p.install)||0);
+  d.innerHTML='<div><b>'+esc(p.description)+'</b><div class="qbmeta">'+esc([p.code,p.supplier,p.unit||'each'].filter(Boolean).join(' · '))+'</div><div class="qb-unit-price">'+money(unit)+' excl. VAT</div></div><div class="qbadd"><input aria-label="Quantity" type="number" min="0.01" step="0.01" value="1"><button class="btn" type="button">Add</button></div>';
+  d.querySelector('button').onclick=function(){var qty=Number(d.querySelector('input').value);if(!Number.isFinite(qty)||qty<=0){alert('Enter a positive quantity.');return;}qbAdd(p,qty);this.textContent='Added ✓';var button=this;setTimeout(()=>button.textContent='Add',900);};box.append(d);
+ });
+ if(list.length>QB_LIMIT){var more=document.createElement('button');more.className='btn ghost';more.type='button';more.textContent='Show more ('+(list.length-QB_LIMIT)+' left)';more.onclick=function(){QB_LIMIT+=40;qbRenderResults();};box.append(more);}
+}
+
 function qbAdd(p,qty){
   var code=String(p.code||p.id||'').trim(); var unit=(Number(p.sell)||0)+(Number(p.install)||0);
-  var old=QB.items.find(function(x){return code && x.code===code;});
-  if(old) old.qty+=qty; else QB.items.push({code:code,desc:p.description||'',unit:p.unit||'each',sell:unit,qty:qty,spec:p.spec||'',xeroItemID:p.xeroItemID||'',xeroItemCode:p.xeroItemCode||''});
+  var old=QB.items.find(function(x){return p.id&&x.priceId?x.priceId===p.id:code&&x.code===code&&x.desc===(p.description||'');});
+  if(old) old.qty+=qty; else QB.items.push({priceId:p.id||'',code:code,desc:p.description||'',unit:p.unit||'each',sell:unit,qty:qty,spec:p.spec||'',xeroItemID:p.xeroItemID||'',xeroItemCode:p.xeroItemCode||''});
   qbSave(); qbRenderLines();
 }
 function qbAddCustom(){
@@ -5407,11 +5475,11 @@ function xeroCreateQuote_(){
   }).catch(function(e){btn.disabled=false;btn.textContent='Create quote in Xero';alert('Xero: '+String(e.message||e)+'\nCheck Xero before retrying: the quote may have been created even if the response was lost.');});
 }
 ['qbClient','qbTitle','qbRef','qbExpiry'].forEach(function(id){document.getElementById(id).addEventListener('input',function(){QB[{qbClient:'client',qbTitle:'title',qbRef:'ref',qbExpiry:'expiry'}[id]]=this.value;qbSave();});});
-document.getElementById('qbSearch').addEventListener('input',qbRenderResults);
+document.getElementById('qbSearch').addEventListener('input',function(){QB_LIMIT=40;qbRenderResults();});
 document.getElementById('qbCustomAdd').addEventListener('click',qbAddCustom);
 document.getElementById('qbXeroFind').addEventListener('click',xeroFind_);
 document.getElementById('qbXeroCreate').addEventListener('click',xeroCreateQuote_);
-document.getElementById('qbNew').addEventListener('click',function(){if(QB.items.length&&!confirm('Clear this quote and start a new one?'))return;QB=qbBlank();qbRenderAll();qbSave();});
+document.getElementById('qbNew').addEventListener('click',function(){if(QB.items.length&&!confirm('Clear this quote and start a new one?'))return;var prices=QB.prices;QB=qbBlank();QB.prices=prices;qbRenderAll();qbSave();qbLoadPrices();});
 document.getElementById('xeroSave').addEventListener('click',function(){
   var msg=document.getElementById('xeroSetupMsg');msg.textContent='Saving…';
   api({action:'xeroSetConfig',clientId:document.getElementById('xeroClientId').value.trim(),clientSecret:document.getElementById('xeroClientSecret').value, salesAccount:document.getElementById('xeroSalesAccount').value.trim()}).then(function(){document.getElementById('xeroClientSecret').value='';msg.textContent='Xero settings saved.';xeroStatus_();}).catch(function(e){msg.textContent=String(e.message||e);});
@@ -6626,14 +6694,63 @@ window.addEventListener("load",function(){QuoteJobCalendar.init({
 <script src="./ops-dashboard.js?release=flagship-ops-v151-attendance"></script>
 <script src="./ops-updates-v135.js?release=flagship-ops-v172-calendar-confirm"></script>
 
-<script src="./attendance-review.js?release=flagship-ops-v185-timetree-read"></script><nav id="fsBottomNav" class="fs-bottom-nav hidden" aria-label="Primary navigation">
+<script src="./attendance-review.js?release=flagship-ops-v186-field-workflow"></script><nav id="fsBottomNav" class="fs-bottom-nav hidden" aria-label="Primary navigation">
   <button type="button" data-screen="screenHome" aria-label="Home"><span aria-hidden="true">⌂</span><small>Home</small></button>
   <button type="button" data-screen="screenCalendar" data-permission="calendar.view" aria-label="Calendar"><span aria-hidden="true">▦</span><small>Calendar</small></button>
   <button type="button" data-screen="screenProps" data-permission="proposals.view" aria-label="Estimates"><span aria-hidden="true">▤</span><small>Estimate</small></button>
   <button type="button" data-screen="screenStock" data-permission="stock.view" aria-label="Stock"><span aria-hidden="true">▣</span><small>Stock</small></button>
   <button type="button" data-screen="screenSettings" aria-label="Settings"><span aria-hidden="true">⚙</span><small>Settings</small></button>
 </nav>
-<script src="./quote-job-calendar.js?release=20261104-step1-query"></script><script src="./app-calendar-tools.js?release=timetree-google-sync-v180"></script></body>
+<script src="./quote-job-calendar.js?release=20261104-step1-query"></script><script src="./app-calendar-tools.js?release=timetree-google-sync-v180"></script><script>
+(function(){
+ function addressSearch(input,request){
+  if(!input||input.dataset.mapsBound)return;input.dataset.mapsBound='1';
+  var panel=document.createElement('div');panel.className='maps-address-tools';
+  var button=document.createElement('button');button.type='button';button.className='btn ghost';button.textContent='Search Google Maps';
+  var link=document.createElement('a');link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open in Maps';link.className='maps-open';link.hidden=true;
+  var results=document.createElement('div');results.className='maps-results';results.setAttribute('aria-live','polite');panel.append(button,link,results);input.after(panel);
+  var serial=0;
+  function clear(){serial++;results.replaceChildren();button.disabled=false;link.hidden=!input.value.trim();link.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(input.value.trim());}
+  input.addEventListener('input',clear);input.addEventListener('focus',clear);clear();
+  link.addEventListener('click',function(e){if(!input.value.trim()){e.preventDefault();return;}link.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(input.value.trim());});
+  button.onclick=async function(){
+   var query=input.value.trim();clear();if(!query){results.textContent='Enter a street, suburb or place first.';input.focus();return;}
+   if(input.readOnly){results.textContent='This address comes from the linked job. Open in Maps to verify it.';return;}
+   var ticket=++serial;button.disabled=true;results.textContent='Searching Google Maps…';
+   try{var data=await request(query);if(ticket!==serial||input.value.trim()!==query)return;
+    results.replaceChildren();if(!Array.isArray(data.results)||!data.results.length){results.textContent='No matching address. Add the suburb or town, or open Maps.';return;}
+    data.results.forEach(function(r){if(!r.address)return;var choice=document.createElement('button');choice.type='button';choice.className='maps-choice';choice.textContent=r.address+(r.partial?' (approximate match)':'');choice.onclick=function(){if(ticket!==serial||input.value.trim()!==query||input.readOnly)return;input.value=r.address;input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));results.textContent='Address selected. Confirm it in Maps if needed.';};results.append(choice);});
+   }catch(e){if(ticket===serial)results.textContent='Address lookup unavailable. Open in Maps or enter the address manually.';}finally{if(ticket===serial)button.disabled=false;}
+  };
+ }
+ window.fieldAddressSearch_=addressSearch;
+ function rgb(s){var m=String(s).match(/^rgba?\(\s*([\d.]+)[, ]+\s*([\d.]+)[, ]+\s*([\d.]+)(?:[, /]+\s*([\d.]+))?\s*\)$/);return m?[+m[1],+m[2],+m[3],m[4]===undefined?1:+m[4]]:null;}
+ function blend(a,b){return [0,1,2].map(function(i){return a[i]*a[3]+b[i]*(1-a[3]);}).concat(1);}
+ function luminance(c){return [0,1,2].reduce(function(t,i){var n=c[i]/255;return t+[.2126,.7152,.0722][i]*(n<=.04045?n/12.92:Math.pow((n+.055)/1.055,2.4));},0);}
+ function contrast(a,b){var l=luminance(a),r=luminance(b);return (Math.max(l,r)+.05)/(Math.min(l,r)+.05);}
+ var changed=new Set(),pending=false;
+ function scan(){pending=false;if(document.hidden)return;if(document.body.classList.contains('jcprinting')||document.body.classList.contains('printing'))return;
+  changed.forEach(function(el){el.removeAttribute('data-field-contrast');el.style.removeProperty('--field-contrast');});changed.clear();
+  var updates=[],cache=new WeakMap();
+  function background(el){if(!el)return [255,255,255,1];if(cache.has(el))return cache.get(el);var s=getComputedStyle(el),c=rgb(s.backgroundColor),b;
+   if(s.backgroundImage!=='none')b=null;else if(c&&c[3]===1)b=c;else {var parent=background(el.parentElement);b=parent?(c?blend(c,parent):parent):null;}cache.set(el,b);return b;}
+  document.querySelectorAll('body *').forEach(function(el){
+   if(el.matches('script,style,svg,svg *,canvas,img,video,option')||el.closest('.jc-print,.jc-report,.vpcover,[data-field-no-contrast]'))return;
+   if(!el.matches('input:not([type=checkbox]):not([type=radio]),textarea,select')&&!Array.from(el.childNodes).some(n=>n.nodeType===3&&n.textContent.trim()))return;
+   var rect=el.getBoundingClientRect();if(!rect.width||!rect.height||rect.bottom<0||rect.top>innerHeight)return;
+   var s=getComputedStyle(el),fg=rgb(s.color),bg=background(el);if(!fg||!bg||s.visibility==='hidden'||contrast(blend(fg,bg),bg)>=4.5)return;
+   var dark=[16,24,32,1],light=[255,255,255,1];updates.push([el,contrast(dark,bg)>=contrast(light,bg)?'#101820':'#ffffff']);
+  });
+  updates.forEach(function(x){x[0].style.setProperty('--field-contrast',x[1]);x[0].setAttribute('data-field-contrast','');changed.add(x[0]);});
+ }
+ function schedule(){if(pending)return;pending=true;setTimeout(scan,120);}
+ new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden','aria-pressed']});
+ new MutationObserver(schedule).observe(document.documentElement,{attributes:true,attributeFilter:['data-ops-theme']});
+ window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule,{passive:true});schedule();
+})();
+
+fieldAddressSearch_(document.getElementById('calSite'),function(q){return apiGet({action:'calendarAddressSearch',q:q});});
+</script></body>
 </html>
 
 

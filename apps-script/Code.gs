@@ -1837,6 +1837,7 @@ function attendanceLegacyGet_(e) {
 
     var body = { user:p.user,pass:p.pass,action:p.action,company:p.company,id:p.id,from:p.from,to:p.to,bookingId:p.bookingId };
     var access=permissionGet_(p,body);if(access)return access;
+    if(p.action==='calendarAddressSearch'||p.action==='hiCalendarAddressSearch')return out_(calendarAddressSearch_(body,p.q));
 
     if (p.action === 'me') {
       var u = auth_(body);
@@ -2324,3 +2325,16 @@ function testPrices() {
   Logger.log(JSON.stringify(rows.slice(0, 3)));
 }
 
+
+
+// Read-only, authenticated address lookup scoped to the booking permission.
+function calendarAddressSearch_(body,query){
+  var user=auth_(body),company=permissionCompany_(body);
+  if(user.role==='Worker'||!permissionAllowed_(user,company,'calendar.edit'))throw new Error('not allowed');
+  var q=String(query||'').trim();
+  if(q.length<3||q.length>500)throw new Error('Enter an address between 3 and 500 characters.');
+  var response=Maps.newGeocoder().setRegion('za').geocode(q);
+  if(response.status==='ZERO_RESULTS')return {ok:true,results:[]};
+  if(response.status!=='OK')throw new Error('Google Maps lookup unavailable.');
+  return {ok:true,results:(response.results||[]).slice(0,6).map(function(r){return {address:String(r.formatted_address||''),partial:!!r.partial_match};}).filter(function(r){return r.address;})};
+}
