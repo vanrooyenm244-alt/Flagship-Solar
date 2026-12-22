@@ -1,8 +1,10 @@
 /* New attendance routes delegate every unrelated action to the preserved live router. */
 function doGet(e){
- var p=e&&e.parameter||{},body={user:p.user,pass:p.pass,action:p.action,company:p.company,id:p.id,from:p.from,to:p.to,bookingId:p.bookingId,jobNo:p.jobNo};
+ var p=e&&e.parameter||{},body={user:p.user,pass:p.pass,action:p.action,company:p.company,id:p.id,from:p.from,to:p.to,bookingId:p.bookingId,jobNo:p.jobNo,kind:p.kind};
  try{
   workCalendarPermissions_();
+  if(p.action==='centralDraftList')return out_(crDraftList_(body));
+  if(p.action==='centralDraftRead')return out_(crDraftRead_(body));
   if(p.action==='hiQuoteCatalog')return out_(hiQuoteCatalogRead_(body));
   if(p.action==='hiQuoteDraftList')return out_(hiQuoteDraftList_(body));
   if(p.action==='timeTreeGoogleStatus')return out_(ttGoogleAdminStatus_(body));
@@ -25,6 +27,8 @@ function doPost(e){
  var body={};try{body=JSON.parse(e&&e.postData&&e.postData.contents||'{}');}catch(ignore){return attendanceLegacyPost_(e);}
  try{
   workCalendarPermissions_();
+  if(body.action==='centralDraftSave')return out_(crDraftSave_(body));
+  if(body.action==='centralStorageHealth')return out_(crHealth_(body));
   if(body.action==='hiQuoteDraftSave')return out_(hiQuoteDraftSave_(body));
   if(body.action==='timeTreeGoogleStatus')return out_(ttGoogleAdminStatus_(body));
   if(body.action==='timeTreeGoogleReadSource'||body.action==='timeTreeGoogleSync')return out_(ttGoogleAdminAction_(body));

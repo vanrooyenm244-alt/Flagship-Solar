@@ -1,7 +1,9 @@
 {
-  "version": "flagship-ops-v189-sseg-connected",
+  "version": "flagship-ops-v190-central-records",
   "date": "2026-12-22",
   "changes": [
+    "Central Flagship inspections, proposal/quote drafts and full Job Card photos via private versioned payload storage; administrator dedicated workbook write/read diagnostics.",
+    "Home schedule reads only today rather than requesting all bookings.",
     "Connect Job Card PDF buttons to the actual PDF functions; incomplete SSEG reports download as clearly unsigned drafts.",
     "Connect address lookup to the app’s existing authenticated request bridge.",
     "Address search explains lookup failures and provides a direct Google Maps search fallback.",

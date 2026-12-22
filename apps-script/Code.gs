@@ -1581,9 +1581,10 @@ function jobCardsList_(body){
   vals.forEach(function(r){
     if(!r[0])return;
     if(u.role==='Worker' && !jobCardAssigned_(r[5],u.name))return;
-    var d={};try{d=JSON.parse(String(r[11]||'{}'));}catch(e){}
+    var d=crJobDecode_(r[11],false);
     if(String(body.company||'')==='Hi Service' && d.company!=='Hi Service')return;
-    if(String(body.company||'')==='Flagship Solar' && d.company==='Hi Service')return;
+    if(String(body.company||'')!=='Hi Service' && d.company==='Hi Service')return;
+    if(selected&&d.centralPhotoPayload)d=crJobDecode_(r[11],true);
     out.push({id:String(r[0]),number:String(r[1]),customer:String(r[2]),site:String(r[3]),date:dateStr_(r[4]),technicians:String(r[5]),types:String(r[6]),status:String(r[7]),createdBy:String(r[8]),created:r[9],updated:r[10],data:d});
   });
   return {ok:true,jobCards:out};
@@ -1624,12 +1625,13 @@ function jobCardSaveLocked_(body){
   var sh=jobCardsSheet_(),n=sh.getLastRow(),row=0,old=null;
   if(n>=2){var vals=sh.getRange(2,1,n-1,12).getValues();for(var i=0;i<vals.length;i++)if(String(vals[i][0])===id){row=i+2;old=vals[i];break;}}
   if(old&&u.role==='Worker'&&!jobCardAssigned_(old[5],u.name))throw new Error('Worker may not overwrite another worker\'s job card.');
+  if(old&&body.fullPhotoSnapshot!==true){var prior=crJobDecode_(old[11],false);if(prior.centralPhotoPayload)throw Error('Update the app and open the full Job Card before editing its central photos.');}
   var now=new Date(),created=old?old[9]:now;
-  var json=JSON.stringify(j);
+  var json=crJobEncode_(j);
   var data=[id,no,customer,site,date,String(j.technicians||''),Array.isArray(j.types)?j.types.join(','):String(j.types||''),String(j.status||'DRAFT'),u.username,created,now,json];
   if(row)sh.getRange(row,1,1,12).setValues([data]);else sh.appendRow(data);
   log_(u.username,'jobCardSave',no,old?String(old[7]||''):'',String(j.status||'DRAFT'));
-  return {ok:true,id:id,number:no,status:String(j.status||'DRAFT')};
+  return {ok:true,id:id,number:no,status:String(j.status||'DRAFT'),fullPayload:true};
 }
 function jobCardDelete_(body){
   var lock=LockService.getScriptLock();lock.waitLock(30000);
