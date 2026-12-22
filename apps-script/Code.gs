@@ -79,10 +79,8 @@ var DAYS_ = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturd
 /* ================= setup ================= */
 
 function setup() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-
   Object.keys(SHEETS).forEach(function (name) {
-    var target = isPriceSheet_(name) ? SpreadsheetApp.openById(PRICE_BOOK_ID_) : ss;
+    var target = configuredSheetBook_(name);
     var sh = target.getSheetByName(name) || target.insertSheet(name);
     var want = SHEETS[name];
     var lastCol = sh.getLastColumn();
@@ -93,13 +91,13 @@ function setup() {
     sh.setFrozenRows(1);
   });
 
-  var u = ss.getSheetByName('Users');
+  var u = sheet_('Users');
   u.setColumnWidth(1, 130); u.setColumnWidth(2, 150);
   try { u.hideColumns(5); } catch (e) {}   // password hashes
 
   fixFormats_();
 
-  var w = ss.getSheetByName('Workers');
+  var w = sheet_('Workers');
   if (w.getLastRow() < 2) {
     var now = new Date();
     w.getRange(2, 1, SEED_WORKERS.length, 3)
@@ -110,8 +108,6 @@ function setup() {
   pr.setColumnWidth(5, 260); pr.setColumnWidth(11, 160);
   if (pr.getLastRow() < 2) { seedPrices_(); seedSuppliers_(); }
 
-  var s1 = ss.getSheetByName('Sheet1');
-  if (s1 && ss.getSheets().length > 1 && s1.getLastRow() === 0) ss.deleteSheet(s1);
 
   log_('system', 'setup', 'sheets checked', '', '');
   return 'Setup done.';
@@ -119,7 +115,7 @@ function setup() {
 
 /** Times are written as text; tell Sheets to leave them alone. */
 function fixFormats_() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = timesheetSpreadsheet_();
 
   var ts = ss.getSheetByName('Timesheets');
   if (ts && ts.getMaxRows() > 1) {
@@ -334,18 +330,29 @@ function withTimesheetContext_(company, callback) {
 
 var PRICE_BOOK_ID_ = '1nXhrDwAwxPb6nknKQSB6zPkFBYxPqa6n9a_7UBtHA7Q';
 function isPriceSheet_(name) { return name === 'Prices' || name === 'PriceUpdates'; }
+// Verified live copies; the oversized bound workbook is an archive only.
+var ADMIN_BOOK_ID_='1u0Ildd2wM1HwQwVgVlMFWoANQJPXim0HXh7M0WrI9fE';
+var PO_BOOK_ID_='1uhO-3b1ORm6YB7UX4dT47o78M9oUQtHTUpRPpLZdAVQ';
+var AUDIT_BOOK_ID_='1grTahJO3hveaDioylQHFnsnWh_zWeg4klTsi_J0i-Kg';
+function configuredSheetBook_(name) {
+  if(isPriceSheet_(name))return SpreadsheetApp.openById(PRICE_BOOK_ID_);
+  if(name==='Timesheets')return timesheetSpreadsheet_();
+  if(['Users','Workers','UserPermissions'].indexOf(name)>=0)return SpreadsheetApp.openById(ADMIN_BOOK_ID_);
+  if(name==='PurchaseOrders')return SpreadsheetApp.openById(PO_BOOK_ID_);
+  if(name==='Log')return TIMESHEET_CONTEXT_?TIMESHEET_CONTEXT_.spreadsheet:SpreadsheetApp.openById(AUDIT_BOOK_ID_);
+  if(name==='JobCards'||name==='Proposals')return SpreadsheetApp.openById(OPERATIONAL_BOOK_IDS_[name]);
+  if(name==='Calendar')return flagshipCalendarSpreadsheet_();
+  throw new Error('No dedicated workbook configured for '+name);
+}
 function sheet_(name) {
-  var ss = isPriceSheet_(name) ? SpreadsheetApp.openById(PRICE_BOOK_ID_) : (name==='Timesheets' ? timesheetSpreadsheet_() : SpreadsheetApp.getActiveSpreadsheet());
-  var sh = ss.getSheetByName(name);
-  if (!sh && isPriceSheet_(name)) throw new Error('Configured price workbook is missing its '+name+' tab.');
-  if (!sh && name==='Timesheets') throw new Error('Configured timesheet workbook is missing its Timesheets tab.');
-  if (!sh) { setup(); sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name); }
+  var sh=configuredSheetBook_(name).getSheetByName(name);
+  if(!sh)throw new Error('Configured workbook is missing its '+name+' tab.');
   return sh;
 }
 
 function log_(user, action, detail, was, now) {
   try {
-    var ss=TIMESHEET_CONTEXT_?TIMESHEET_CONTEXT_.spreadsheet:SpreadsheetApp.getActiveSpreadsheet();
+    var ss=configuredSheetBook_('Log');
     var sh=ss.getSheetByName('Log')||ss.insertSheet('Log');
     if(sh.getLastRow()<1)sh.appendRow(['Timestamp','User','Action','Detail','Was','Now']);
     sh.appendRow([new Date(), user || '', action, detail || '', was || '', now || '']);
@@ -563,13 +570,13 @@ var APP_PERMISSION_CATALOG_={"Flagship Solar": [{"key": "inspections.view", "lab
 var APP_PERMISSION_ACTIONS_={"hiTimeTreePhotos":"calendar.view","hiCalendar":"calendar.view","jobCards": "job_cards.view", "jobCardSave": "job_cards.edit", "jobCardDelete": "job_cards.edit", "calendar": "calendar.view", "calendarSave": "calendar.edit", "stock": "stock.view", "stockCount": "stock.count", "stockAdd": "stock.manage", "stockDisplaySave":"stock.manage", "stockUpload": "stock.manage", "stockReport": "stock.report", "entries": "timesheets.view_own", "timesheets": "timesheets.submit", "timesheetAll": "timesheets.view_all", "addWorker": "timesheets.view_all", "prices": "prices.view", "savePrice": "prices.manage", "createSupplierPrices": "prices.manage", "updatePriceList": "prices.manage", "logPriceUpdate": "prices.manage", "deletePrice": "prices.manage", "xeroItems": "quotes.view", "xeroContacts": "quotes.view", "xeroCreateQuote": "quotes.create", "xeroQuoteAcceptInvoice":"quotes.create", "xeroCreateContact": "quotes.create", "proposalPublish": "proposals.send", "proposalSendToXero": "proposals.send", "users": "users.manage", "setUser": "users.manage", "deleteUser": "users.manage", "resetPassword": "users.manage", "userPermissions": "users.manage", "saveUserPermissions": "users.manage", "hiStock": ["stock.view", "stock.overview", "stock.transfer", "stock.receive", "stock.adjust", "estimates.view"], "hiStockCount": "stock.count", "hiStockAdd": "stock.manage", "hiStockReport": "stock.report", "hiStockTransfer": "stock.transfer", "hiStockReceive": "stock.receive", "hiStockAdjust": "stock.adjust", "hiTimesheet": "timesheets.submit", "hiClockAction":"timesheets.submit", "hiClockStatus":"timesheets.view_own", "flagshipClockStatus":"timesheets.view_own", "flagshipClockAction":"timesheets.submit", "hiXeroContacts":"quotes.view", "hiXeroStatus":"quotes.view", "hiXeroCreateContact":"quotes.create", "hiXeroCreateQuote":"quotes.create"};
 APP_PERMISSION_ACTIONS_.calendarCompletionSet='calendar.view';
 function permissionCompany_(body){return /^hi[A-Z]/.test(String(body.action||''))?'Hi Service':(['userAccess','userPermissions','saveUserPermissions','me','login'].indexOf(body.action)>=0&&body.company==='Hi Service'?'Hi Service':'Flagship Solar');}
-function permissionRecord_(username,company){var sh=SpreadsheetApp.getActiveSpreadsheet().getSheetByName('UserPermissions');if(!sh||sh.getLastRow()<2)return null;var rows=sh.getRange(2,1,sh.getLastRow()-1,5).getValues(),key=String(username).toLowerCase();for(var i=0;i<rows.length;i++)if(String(rows[i][0]).toLowerCase()===key&&rows[i][1]===company){var permissions;try{permissions=JSON.parse(rows[i][2]);}catch(e){throw Error('Invalid stored user permissions; ask an Admin to repair.');}if(!Array.isArray(permissions))throw Error('Invalid stored user permissions');return {row:i+2,permissions:permissions};}return null;}
+function permissionRecord_(username,company){var sh=sheet_('UserPermissions');if(!sh||sh.getLastRow()<2)return null;var rows=sh.getRange(2,1,sh.getLastRow()-1,5).getValues(),key=String(username).toLowerCase();for(var i=0;i<rows.length;i++)if(String(rows[i][0]).toLowerCase()===key&&rows[i][1]===company){var permissions;try{permissions=JSON.parse(rows[i][2]);}catch(e){throw Error('Invalid stored user permissions; ask an Admin to repair.');}if(!Array.isArray(permissions))throw Error('Invalid stored user permissions');return {row:i+2,permissions:permissions};}return null;}
 function permissionDefaults_(u,company){var keys=APP_PERMISSION_CATALOG_[company].map(function(x){return x.key;});if(u.role==='Admin')return keys;if(company==='Hi Service')return keys.filter(function(k){return k!=='users.manage';});var worker=['inspections.view','job_cards.view','job_cards.edit','calendar.view','stock.view','stock.count','stock.report','timesheets.view_own','timesheets.submit'];return u.role==='Technician'?keys.filter(function(k){return ['users.manage','prices.cost','prices.manage'].indexOf(k)<0;}):worker;}
 function permissionKeys_(u,company){var rec=permissionRecord_(u.username,company);return rec?rec.permissions:permissionDefaults_(u,company);}
 function permissionAllowed_(u,company,key){return permissionKeys_(u,company).indexOf(key)>=0;}
 function permissionCheck_(u,body){var needed=APP_PERMISSION_ACTIONS_[body.action];if(!needed)return;var company=permissionCompany_(body),keys=permissionKeys_(u,company);if(![].concat(needed).some(function(k){return keys.indexOf(k)>=0;}))throw Error('Permission denied: '+[].concat(needed).join(' / '));}
 function permissionGet_(p,body){if(['userAccess','userPermissions'].indexOf(p.action)<0)return null;var u=auth_(body),company=permissionCompany_(body);if(p.action==='userAccess')return out_({ok:true,user:{username:u.username,name:u.name,role:u.role},company:company,permissions:permissionKeys_(u,company),catalog:APP_PERMISSION_CATALOG_[company]});if(u.role!=='Admin')throw Error('Admin access required to manage privileges');var sh=sheet_('Users'),users=[];if(sh.getLastRow()>1)sh.getRange(2,1,sh.getLastRow()-1,4).getValues().forEach(function(r){if(r[0]){var t={username:String(r[0]),name:String(r[1]||''),role:String(r[2]||''),status:String(r[3]||'')};t.permissions=permissionKeys_(t,company);users.push(t);}});return out_({ok:true,company:company,catalog:APP_PERMISSION_CATALOG_[company],users:users});}
-function permissionSave_(body){var u=auth_(body,'Admin'),company=permissionCompany_(body),target=findUser_(body.target||'');if(!target)throw Error('No such user');if(!Array.isArray(body.permissions))throw Error('Permissions must be a list');var allowed=APP_PERMISSION_CATALOG_[company].map(function(x){return x.key;}),keys=body.permissions;if(keys.some(function(k){return allowed.indexOf(k)<0;}))throw Error('Unknown permission');if(target.role!=='Admin'&&keys.indexOf('users.manage')>=0)throw Error('User management requires an Admin role');if(target.username.toLowerCase()===u.username.toLowerCase()&&keys.indexOf('users.manage')<0)throw Error('You cannot remove your own permission-management access');var ss=SpreadsheetApp.getActiveSpreadsheet(),sh=ss.getSheetByName('UserPermissions')||ss.insertSheet('UserPermissions');if(!sh.getLastRow())sh.appendRow(['Username','Company','Permissions JSON','Updated','By']);var old=permissionRecord_(target.username,company),values=[target.username,company,JSON.stringify(keys),new Date(),u.username];if(old)sh.getRange(old.row,1,1,5).setValues([values]);else sh.appendRow(values);log_(u.username,'userPermissions',company+' / '+target.username,old?JSON.stringify(old.permissions):'role defaults',JSON.stringify(keys));return out_({ok:true,target:target.username,company:company,permissions:keys});}
+function permissionSave_(body){var u=auth_(body,'Admin'),company=permissionCompany_(body),target=findUser_(body.target||'');if(!target)throw Error('No such user');if(!Array.isArray(body.permissions))throw Error('Permissions must be a list');var allowed=APP_PERMISSION_CATALOG_[company].map(function(x){return x.key;}),keys=body.permissions;if(keys.some(function(k){return allowed.indexOf(k)<0;}))throw Error('Unknown permission');if(target.role!=='Admin'&&keys.indexOf('users.manage')>=0)throw Error('User management requires an Admin role');if(target.username.toLowerCase()===u.username.toLowerCase()&&keys.indexOf('users.manage')<0)throw Error('You cannot remove your own permission-management access');var sh=sheet_('UserPermissions');if(!sh.getLastRow())sh.appendRow(['Username','Company','Permissions JSON','Updated','By']);var old=permissionRecord_(target.username,company),values=[target.username,company,JSON.stringify(keys),new Date(),u.username];if(old)sh.getRange(old.row,1,1,5).setValues([values]);else sh.appendRow(values);log_(u.username,'userPermissions',company+' / '+target.username,old?JSON.stringify(old.permissions):'role defaults',JSON.stringify(keys));return out_({ok:true,target:target.username,company:company,permissions:keys});}
 
 /** Every request goes through here. Returns the user or throws. */
 function auth_(body, needRole) {
@@ -1360,8 +1367,7 @@ function xeroCreateContact_(body){
 
 /* Purchase orders: create in Xero, retain a local reference, return Xero's own PDF. */
 function poSheet_(){
-  var ss=SpreadsheetApp.getActiveSpreadsheet();
-  var sh=ss.getSheetByName('PurchaseOrders')||ss.insertSheet('PurchaseOrders');
+  var sh=sheet_('PurchaseOrders');
   if(sh.getLastRow()===0)sh.appendRow(['Client Key','PO ID','PO Number','Supplier','Job','Created By','Created At','Status','Company']);
   return sh;
 }
@@ -1404,7 +1410,7 @@ function poCreate_(body){
 }
 function poRecent_(body){
  auth_(body,['Admin']);
- var sh=SpreadsheetApp.getActiveSpreadsheet().getSheetByName('PurchaseOrders');
+ var sh=poSheet_();
  if(!sh||sh.getLastRow()<2)return {ok:true,purchaseOrders:[]};
  var n=sh.getLastRow()-1,start=Math.max(2,sh.getLastRow()-19);
  var rows=sh.getRange(start,1,Math.min(n,20),9).getValues().filter(function(r){return String(r[8]||'Flagship Solar')===String(body.company||'Flagship Solar');});
@@ -2276,7 +2282,7 @@ function attendanceLegacyPost_(e) {
       if (t2.username.toLowerCase() === admin2.username.toLowerCase()) {
         return out_({ ok: false, error: 'you cannot delete yourself' });
       }
-      var privilegeSheet=SpreadsheetApp.getActiveSpreadsheet().getSheetByName('UserPermissions');if(privilegeSheet&&privilegeSheet.getLastRow()>1){var privilegeUsers=privilegeSheet.getRange(2,1,privilegeSheet.getLastRow()-1,1).getValues();for(var pi=privilegeUsers.length-1;pi>=0;pi--)if(String(privilegeUsers[pi][0]).toLowerCase()===t2.username.toLowerCase())privilegeSheet.deleteRow(pi+2);}
+      var privilegeSheet=sheet_('UserPermissions');if(privilegeSheet&&privilegeSheet.getLastRow()>1){var privilegeUsers=privilegeSheet.getRange(2,1,privilegeSheet.getLastRow()-1,1).getValues();for(var pi=privilegeUsers.length-1;pi>=0;pi--)if(String(privilegeUsers[pi][0]).toLowerCase()===t2.username.toLowerCase())privilegeSheet.deleteRow(pi+2);}
       sheet_('Users').deleteRow(t2.row);
       log_(admin2.username, 'deleteUser', t2.username, t2.role + ' / ' + t2.status, 'deleted');
       return out_({ ok: true });
