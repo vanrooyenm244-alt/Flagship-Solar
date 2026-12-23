@@ -85,11 +85,15 @@ jobs:
         with:
           ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+
+      - name: Revalidate exact backend and app source before any production deployment
+        run: node --test tests/*.test.cjs
 
       - name: Install clasp
         run: npm install --global @google/clasp
