@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="flagship-release" content="flagship-ops-v191-central-records">
+<meta name="flagship-release" content="flagship-ops-v192-proposal-pdf">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1F4E79">
@@ -1431,7 +1431,7 @@ input::placeholder,textarea::placeholder{color:currentColor;opacity:.8}
 </div>
 
 
-<script src="user-privileges.js?release=flagship-ops-v151-attendance"></script><script src="stock-count.js?release=flagship-ops-v151-attendance"></script><script>
+<script src="proposal-pdf.js?release=flagship-ops-v192-proposal-pdf"></script><script src="user-privileges.js?release=flagship-ops-v151-attendance"></script><script src="stock-count.js?release=flagship-ops-v151-attendance"></script><script>
 (function(){
 "use strict";
 
@@ -5042,14 +5042,8 @@ document.getElementById('vpEmail').addEventListener('input',function(){VP.custom
 document.getElementById('vpPhone').addEventListener('input',function(){VP.customerPhone=this.value;vpSave();});
 
 document.getElementById('vpPrint').addEventListener('click',function(){
-  vpMirrorAll(); vpCover(); vpCalc();
-  document.body.classList[VP.showPrices?'add':'remove']('vpshow');
-  var no=(VP.no||'').trim(), addr=(VP.address||'').split(',')[0].trim();
-  var was=document.title;
-  document.title=('FS-'+(no||'VP')+' Voorstel'+(addr?' - '+addr:''))
-    .replace(/[\\\/:*?"<>|]/g,'').replace(/\s+/g,' ').trim();
-  window.print();
-  setTimeout(function(){ document.title=was },1500);
+  var b=this;b.disabled=true;b.textContent='Preparing PDF…';
+  vpBuildSharePdf_().then(function(doc){doc.save(vpFileName_());}).catch(function(e){alert('Value Proposal PDF could not be generated: '+String(e.message||e));}).finally(function(){b.disabled=false;b.textContent='Save as PDF';});
 });
 
 
@@ -5097,95 +5091,22 @@ function vpFileName_(){
   return ('FS-'+no+' Value Proposal - '+name+'.pdf').replace(/[\\\/:*?"<>|]/g,'').replace(/\s+/g,' ').trim();
 }
 function vpBuildSharePdf_(){
-  vpMirrorAll(); vpCover(); vpCalc(); vpLines();
-  return jcLoadPdfLibs_().then(function(){
-    var source=document.getElementById('screenProp');
-    if(!source)throw new Error('Value Proposal was not found.');
-
-    /* Build a customer-only document. Do not capture the editable screen:
-       the old/good proposal is a print document with its own cover and bands. */
-    var holder=document.createElement('div');
-    holder.id='vpSharePrint';
-    holder.style.position='fixed';holder.style.left='-100000px';holder.style.top='0';
-    holder.style.width='794px';holder.style.background='#fff';holder.style.zIndex='-1';
-
-    var srcCover=source.querySelector('.vpcover');
-    var srcTable=source.querySelector('table.page');
-    if(!srcCover||!srcTable)throw new Error('Proposal print layout was not found.');
-
-    var cover=srcCover.cloneNode(true);
-    var table=srcTable.cloneNode(true);
-
-    /* Keep cover and body in physically separate off-screen render roots.
-       html2canvas does not implement CSS paged-media breaks, so putting them
-       in one flow can leak the page-2 header into the bottom of page 1. */
-    var coverRoot=document.createElement('div'),bodyRoot=document.createElement('div');
-    coverRoot.style.width='794px';coverRoot.style.height='1123px';coverRoot.style.overflow='hidden';coverRoot.style.background='#fff';
-    bodyRoot.style.width='794px';bodyRoot.style.background='#fff';
-    coverRoot.appendChild(cover);bodyRoot.appendChild(table);
-    holder.appendChild(coverRoot);holder.appendChild(bodyRoot);
-
-    /* Customer PDF must never contain editing/sending controls. */
-    Array.prototype.slice.call(holder.querySelectorAll(
-      '.actionbar,.vpin,.addrow,#vpAdd,.pline .x,.vpsrc,#vpPublishStatus,'+
-      '#vpXeroResults,#vpEmail,#vpPhone,#vpXeroSearch,#vpXeroFind,#vpPublish,#vpPublish2'
-    )).forEach(function(n){
-      var row=n.closest&&n.closest('.field'); if(row&&(/Customer email|Customer WhatsApp/i.test(row.textContent||'')))row.remove(); else n.remove();
-    });
-    Array.prototype.slice.call(holder.querySelectorAll('.field')).forEach(function(n){
-      if(/Xero customer|Send proposal|Customer email|Customer WhatsApp/i.test(n.textContent||''))n.remove();
-    });
-
-    /* Apply the same visible presentation as @media print. */
-    cover.style.display='block';cover.style.position='relative';cover.style.width='794px';
-    cover.style.height='1123px';cover.style.overflow='hidden';cover.style.breakAfter='page';
-    var bg=cover.querySelector('.bg');
-    if(bg){bg.style.position='absolute';bg.style.inset='0';bg.style.width='100%';bg.style.height='100%';bg.style.objectFit='cover';}
-    var cin=cover.querySelector('.in');
-    if(cin){cin.style.position='relative';cin.style.zIndex='1';cin.style.padding='672px 68px 0';}
-
-    table.style.display='table';table.style.width='100%';table.style.borderCollapse='separate';
-    var th=table.querySelector('thead');if(th)th.style.display='table-header-group';
-    var tf=table.querySelector('tfoot');if(tf)tf.style.display='table-footer-group';
-    var tb=table.querySelector('tbody');if(tb)tb.style.display='table-row-group';
-    Array.prototype.slice.call(table.querySelectorAll('tr')).forEach(function(n){n.style.display='table-row';});
-    Array.prototype.slice.call(table.querySelectorAll('th,td')).forEach(function(n){n.style.display='table-cell';});
-    var cell=table.querySelector('tbody>tr>td');if(cell)cell.style.padding='0 53px';
-    Array.prototype.slice.call(holder.querySelectorAll('.bandtop,.bandbot')).forEach(function(n){n.style.display='block';});
-    Array.prototype.slice.call(holder.querySelectorAll('.bandtop img,.bandbot img')).forEach(function(n){n.style.display='block';n.style.width='100%';});
-    Array.prototype.slice.call(holder.querySelectorAll('textarea[data-p]')).forEach(function(n){n.style.display='none';});
-    Array.prototype.slice.call(holder.querySelectorAll('.tprint')).forEach(function(n){n.style.display='block';n.style.fontSize='13px';});
-    Array.prototype.slice.call(holder.querySelectorAll('.hint')).forEach(function(n){n.style.display='none';});
-    Array.prototype.slice.call(holder.querySelectorAll('.sheet')).forEach(function(n){n.style.boxShadow='none';n.style.borderRadius='0';n.style.margin='0 0 23px';n.style.padding='0';});
-    Array.prototype.slice.call(holder.querySelectorAll('.sheet-head .tag')).forEach(function(n){n.style.display='none';});
-
-    document.body.appendChild(holder);
-    var imgs=Array.prototype.slice.call(holder.querySelectorAll('img'));
-    return Promise.all(imgs.map(function(img){
-      if(img.complete&&img.naturalWidth)return Promise.resolve();
-      return new Promise(function(resolve){var done=function(){resolve();};img.addEventListener('load',done,{once:true});img.addEventListener('error',done,{once:true});setTimeout(done,5000);});
-    })).then(function(){
-      /* Capture cover separately so page 1 remains the exact full-page artwork. */
-      return html2canvas(coverRoot,{scale:1.5,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',width:794,height:1123,windowWidth:794,windowHeight:1123,scrollX:0,scrollY:0}).then(function(cc){
-        return html2canvas(bodyRoot,{scale:1.5,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',windowWidth:794,scrollX:0,scrollY:0}).then(function(tc){
-          return {cover:cc,body:tc};
-        });
-      });
-    }).then(function(canv){
-      var J=window.jspdf.jsPDF,doc=new J({orientation:'p',unit:'mm',format:'a4'});
-      doc.addImage(canv.cover.toDataURL('image/jpeg',0.95),'JPEG',0,0,210,297);
-
-      var canvas=canv.body,pw=210,ph=297,ppm=canvas.width/pw,pagePx=Math.floor(ph*ppm),y=0;
-      while(y<canvas.height){
-        var h=Math.min(pagePx,canvas.height-y),slice=document.createElement('canvas');
-        slice.width=canvas.width;slice.height=h;
-        var ctx=slice.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,slice.width,slice.height);
-        ctx.drawImage(canvas,0,y,canvas.width,h,0,0,canvas.width,h);
-        doc.addPage();doc.addImage(slice.toDataURL('image/jpeg',0.95),'JPEG',0,0,pw,h/ppm);y+=h;
-      }
-      holder.remove();return doc;
-    }).catch(function(e){holder.remove();throw e;});
-  });
+  vpMirrorAll();vpCover();vpCalc();vpLines();
+  var source=document.getElementById('screenProp'),en=VP.lang==='en';
+  function tx(sel){var e=source.querySelector(sel);return e?(e.innerText||e.textContent||'').trim():'';}
+  function label(k){return tx('[data-t="'+k+'"]');}
+  function cards(ids){return ids.map(function(id){var e=source.querySelector('#'+id);return [e.textContent.trim(),e.parentNode.querySelector('.u').textContent.trim()];});}
+  function pair(el){return Array.from(el.children).map(function(c){return (c.innerText||c.textContent||'').trim();});}
+  var d={en:en,title:tx('#cvTitle'),client:tx('#cvClient'),sub:tx('#cvSub'),ref:VP.no||'',showPrices:!!VP.showPrices,
+    labels:{now:label('h_now'),prop:label('h_prop'),lines:label('h_lines'),ie:label('h_ie'),incl:label('h_incl'),excl:label('h_excl'),scope:label('h_scope'),steps:label('h_steps'),terms:label('h_terms'),accept:label('a_head')},
+    nowCards:cards(['oBill','oKwhM','oKwhD','oTar']),propCards:cards(['oKwp','oPeak','oGen','oCov']),
+    now:VP.now,prop:VP.prop,story:tx('#oStory'),spec:Array.from(source.querySelectorAll('.vpspec tr')).map(pair),
+    items:VP.items.map(function(it){var q=it.qty==null?1:it.qty;return {desc:vpItemDesc_(it),spec:it.spec,qty:q,amount:money(q*it.sell)};}),
+    totals:Array.from(source.querySelectorAll('#vpTot>div')).map(pair),
+    incl:VP.incl,excl:VP.excl,scope:VP.scope,steps:VP.steps,terms:VP.terms,acceptBody:label('a_body'),
+    sign:Array.from(source.querySelectorAll('.vpsign>div')).map(pair),signFields:[label('a_name'),label('a_sig'),label('a_date')]};
+  if(en)d.totals.forEach(function(a,i){a[0]=['Subtotal','VAT @ 15%','Total'][i]||a[0];});
+  return window.FlagshipProposalPdf.build(d);
 }
 function vpShareToCustomer_(){
   vpMirrorAll(); vpCalc(); vpLines();
@@ -6788,7 +6709,7 @@ const oldJcOpen=jcOpen_;jcOpen_=async function(id,pdf,returnTo){let j=await orig
 <script src="./ops-dashboard.js?release=flagship-ops-v151-attendance"></script>
 <script src="./ops-updates-v135.js?release=flagship-ops-v172-calendar-confirm"></script>
 
-<script src="./attendance-review.js?release=flagship-ops-v191-central-records"></script><nav id="fsBottomNav" class="fs-bottom-nav hidden" aria-label="Primary navigation">
+<script src="./attendance-review.js?release=flagship-ops-v192-proposal-pdf"></script><nav id="fsBottomNav" class="fs-bottom-nav hidden" aria-label="Primary navigation">
   <button type="button" data-screen="screenHome" aria-label="Home"><span aria-hidden="true">⌂</span><small>Home</small></button>
   <button type="button" data-screen="screenCalendar" data-permission="calendar.view" aria-label="Calendar"><span aria-hidden="true">▦</span><small>Calendar</small></button>
   <button type="button" data-screen="screenProps" data-permission="proposals.view" aria-label="Estimates"><span aria-hidden="true">▤</span><small>Estimate</small></button>

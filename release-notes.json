@@ -1,13 +1,10 @@
 {
-  "version": "flagship-ops-v191-central-records",
+  "version": "flagship-ops-v192-proposal-pdf",
   "date": "2026-12-22",
   "changes": [
-    "Correct central storage controls initialization within the existing app scope.",
+    "Flagship Value Proposal: one native A4 PDF generator for Save and Share, with branded pages, selectable text, repeated section headings, intact line items and client acceptance. No external PDF library or oversized screenshot needed.",
     "Central Flagship inspections, proposal/quote drafts and full Job Card photos via private versioned payload storage; administrator dedicated workbook write/read diagnostics.",
     "Home schedule reads only today rather than requesting all bookings.",
-    "Connect Job Card PDF buttons to the actual PDF functions; incomplete SSEG reports download as clearly unsigned drafts.",
-    "Connect address lookup to the app’s existing authenticated request bridge.",
-    "Address search explains lookup failures and provides a direct Google Maps search fallback.",
     "Job Card details can seed a linked inspection without replacing existing results.",
     "SSEG PDF downloads directly without external libraries.",
     "Quote Builder has searchable categories, quantities and visible prices.",
