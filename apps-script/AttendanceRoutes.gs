@@ -34,7 +34,8 @@ function doPost(e){
  }
  var body={};try{body=JSON.parse(e&&e.postData&&e.postData.contents||'{}');}catch(ignore){return attendanceLegacyPost_(e);}
  try{
-  if(body.action==='userAccess')return permissionGet_(body,body);
+  // POST userAccess must see the same catalogue as GET and scheduling.
+  if(body.action==='userAccess'){workCalendarPermissions_();return permissionGet_(body,body);}
   if(body.action==='hiRead')return hiReadPost_(body);
   if(body.action==='quoteAcceptanceVersion')return out_({ok:true,version:QA_VERSION_});
   if(body.action==='quoteAcceptanceHealth')return out_(qaHealth_(body));
