@@ -8,6 +8,7 @@ on:
       - 'proposal-pdf.js'
       - 'quote-acceptance-client.js'
       - 'flagship-quote-issue.js'
+      - 'index.html'
       - '.github/workflows/quote-acceptance-checks.yml'
   workflow_dispatch:
 permissions:

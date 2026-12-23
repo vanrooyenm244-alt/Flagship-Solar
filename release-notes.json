@@ -1,7 +1,8 @@
 {
-  "version": "flagship-ops-v195-quote-acceptance",
+  "version": "flagship-ops-v196-quote-acceptance",
   "date": "2026-12-23",
   "changes": [
+    "Live quote-control initialization fixed inside the app scope.",
     "Customer quote issue/acceptance: match Xero customer, line items and totals, issue a PDF with a revision-specific approval link, durable signed status and admin acceptance inbox. Requires corresponding shared backend deployment.",
     "Fixed proposal and inspection action bars being covered by bottom navigation; moved theme control into header and allow PDF actions to wrap on mobile.",
     "PDF readiness and page-count feedback with a manual download link. Edited proposals invalidate the previous PDF rather than keeping a stale link.",

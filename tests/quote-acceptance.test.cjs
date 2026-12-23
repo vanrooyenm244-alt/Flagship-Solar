@@ -31,3 +31,11 @@ test('authenticated Hi read POST forces company, discards OAuth and credentials 
  let p=ctx.hiReadPost_({readAction:'hiStock',user:'qa-user',pass:'test-only',params:JSON.parse('{"company":"Flagship Solar","action":"xeroCreateContact","code":"oauth","__proto__":{"code":"evil"},"user":"wrong","date":"2026-12-23"}')});
  assert.equal(p.company,'Hi Service');assert.equal(p.action,'hiStock');assert.equal(p.user,'qa-user');assert.equal(p.code,undefined);assert.throws(()=>ctx.hiReadPost_({readAction:'proposalSendToXero'}),/Read route not allowed/);
 });
+test('live quote controls install inside the main private app scope, not as a global script',()=>{
+ const html=fs.readFileSync(path.join(root,'index.html'),'utf8'),source=fs.readFileSync(path.join(root,'flagship-quote-issue.js'),'utf8');
+ assert.ok(html.includes('/* BEGIN QUOTE ISSUE IN APP SCOPE */\n'+source+'/* END QUOTE ISSUE IN APP SCOPE */'));
+ assert.doesNotMatch(html,/<script src="\.\/flagship-quote-issue\.js/);
+ const start=html.indexOf('(function(){',html.indexOf('src="proposal-pdf.js')),end=html.indexOf('</script>',start);
+ assert.ok(start<html.indexOf('function vpPublish_()')&&html.indexOf('/* BEGIN QUOTE ISSUE IN APP SCOPE */')<end);
+ assert.ok(html.indexOf('src="./quote-acceptance-client.js')<start);
+});

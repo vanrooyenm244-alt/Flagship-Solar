@@ -9,5 +9,5 @@ test('fixed report and proposal action bars clear navigation safe-area and wrap 
 test('theme control is in appbar rather than over primary navigation and theme assets versioned',()=>{
   assert.match(read('ops-theme.js'),/document.querySelector\("\.appbar"\)\|\|document.body/);
   assert.match(read('ops-theme.css'),/\.appbar \.ops-theme-toggle\{position:static/);
-  for(const file of ['index.html','sw.js'])assert.match(read(file),/ops-theme\.css\?release=flagship-ops-v195-quote-acceptance/);
+  for(const file of ['index.html','sw.js'])assert.match(read(file),/ops-theme\.css\?release=flagship-ops-v196-quote-acceptance/);
 });

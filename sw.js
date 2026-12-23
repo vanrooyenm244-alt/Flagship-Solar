@@ -1,15 +1,14 @@
 /* Atomic app shell. Versioned assets keep open pages consistent during updates. */
-const CACHE = 'flagship-ops-v195-quote-acceptance';
+const CACHE = 'flagship-ops-v196-quote-acceptance';
 const SHELL = [
-  "./quote-acceptance-client.js?release=flagship-ops-v195-quote-acceptance",
-  "./flagship-quote-issue.js?release=flagship-ops-v195-quote-acceptance",
-  "./proposal-pdf.js?release=flagship-ops-v195-quote-acceptance",
+  "./quote-acceptance-client.js?release=flagship-ops-v196-quote-acceptance",
+  "./proposal-pdf.js?release=flagship-ops-v196-quote-acceptance",
   "./app-calendar-tools.js?release=timetree-google-sync-v180",
   "./quote-job-calendar.js?release=20261104-step1-query",
   "./",
   "./index.html",
-  "./ops-theme.css?release=flagship-ops-v195-quote-acceptance",
-  "./ops-theme.js?release=flagship-ops-v195-quote-acceptance",
+  "./ops-theme.css?release=flagship-ops-v196-quote-acceptance",
+  "./ops-theme.js?release=flagship-ops-v196-quote-acceptance",
   "./ops-dashboard.js?release=flagship-ops-v151-attendance",
   "./ops-updates-v135.js?release=flagship-ops-v172-calendar-confirm",
   "./release-notes.json",
@@ -30,7 +29,7 @@ const SHELL = [
   "./purchase-orders.js?release=flagship-ops-v151-attendance",
   "./po-inventory.js?release=flagship-ops-v151-attendance"
 ];
-SHELL.push("./attendance-review.js?release=flagship-ops-v195-quote-acceptance");
+SHELL.push("./attendance-review.js?release=flagship-ops-v196-quote-acceptance");
 const REQUIRED = SHELL.filter(p=>/\.(?:js|css)(?:\?|$)/.test(p)||p==='./index.html'||p==='./');
 const MANUAL_GRANT_CACHE='manual-update-approval-flagship';
 async function requireManualUpdateApproval(){
