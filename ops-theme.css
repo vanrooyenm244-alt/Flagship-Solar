@@ -16,3 +16,9 @@
 body{padding-bottom:calc(95px + env(safe-area-inset-bottom,0px))}
 [data-ops-theme="dark"] .fs-bottom-nav{background:#202b38;border-color:#465366}
 @media(min-width:900px){.fs-bottom-nav{border-radius:16px 16px 0 0}}
+
+/* Theme control lives in the header, not on top of Settings on mobile. */
+.appbar .ops-theme-toggle{position:static;flex:0 0 auto;padding:6px 9px;font-size:12px;white-space:nowrap;box-shadow:none}
+.appbar img{max-width:34vw;object-fit:contain}
+.appbar .meta{min-width:0;overflow-wrap:anywhere}
+@media print{.ops-theme-toggle{display:none!important}}

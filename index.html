@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="flagship-release" content="flagship-ops-v193-proposal-ready">
+<meta name="flagship-release" content="flagship-ops-v194-action-bars">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1F4E79">
@@ -467,6 +467,16 @@ ul.scope li{margin:3px 0;font-size:15px}
 .actionbar{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--slate-2);
   border-top:1px solid var(--edge);padding:9px 10px calc(9px + env(safe-area-inset-bottom,0px));
   display:flex;gap:8px;align-items:center}
+/* Fixed report/proposal actions must never be behind persistent navigation. */
+body:has(#fsBottomNav:not(.hidden)) .actionbar:not(#stbar){
+  bottom:calc(76px + env(safe-area-inset-bottom,0px));padding-bottom:9px;flex-wrap:wrap
+}
+body:has(#pbar:not(.hidden),#bar:not(.hidden)){padding-bottom:calc(205px + env(safe-area-inset-bottom,0px))}
+@media(max-width:600px){
+  #pbar .count{flex:1 0 100%}
+  #pbar .btn{flex:1 1 0;min-width:0;padding:10px 5px;font-size:13px;white-space:normal}
+  body:has(#pbar:not(.hidden)){padding-bottom:calc(235px + env(safe-area-inset-bottom,0px))}
+}
 /* Keep stock count actions above the bottom navigation and theme toggle. */
 #stbar{position:sticky;bottom:calc(76px + env(safe-area-inset-bottom,0px));padding-bottom:9px}
 #stbar .btn{flex-shrink:0;white-space:nowrap}
@@ -784,7 +794,7 @@ table.page{border-collapse:collapse}
   <script src="./supabase-config.js?release=flagship-ops-v151-attendance"></script>
   <script src="./supabase-client.js?release=flagship-ops-v151-attendance"></script>
   <script src="./timesheet-sync.js?release=flagship-ops-v151-attendance"></script>
-<script src="vendor/rrule.min.js?release=flagship-ops-v151-attendance"></script><script src="timetree-calendar.8f9594366230.js"></script><link rel="stylesheet" href="calendar-ui.6f647da4d4a8.css"><style>.dy.has-overtime,.dy.has-overtime .fl{background:#fff3a0!important;color:#172433!important}.dy.has-overtime input{background:#fffdf0;color:#172433}</style><link rel="stylesheet" href="./ops-theme.css?release=20261104-bottom-nav"><script defer src="./ops-theme.js?release=20261029"></script><style>
+<script src="vendor/rrule.min.js?release=flagship-ops-v151-attendance"></script><script src="timetree-calendar.8f9594366230.js"></script><link rel="stylesheet" href="calendar-ui.6f647da4d4a8.css"><style>.dy.has-overtime,.dy.has-overtime .fl{background:#fff3a0!important;color:#172433!important}.dy.has-overtime input{background:#fffdf0;color:#172433}</style><link rel="stylesheet" href="./ops-theme.css?release=flagship-ops-v194-action-bars"><script defer src="./ops-theme.js?release=flagship-ops-v194-action-bars"></script><style>
 @media screen {
 [data-field-contrast]{color:var(--field-contrast)!important}
 .maps-address-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 10px;font-size:13px}
@@ -1431,7 +1441,7 @@ input::placeholder,textarea::placeholder{color:currentColor;opacity:.8}
 </div>
 
 
-<script src="proposal-pdf.js?release=flagship-ops-v193-proposal-ready"></script><script src="user-privileges.js?release=flagship-ops-v151-attendance"></script><script src="stock-count.js?release=flagship-ops-v151-attendance"></script><script>
+<script src="proposal-pdf.js?release=flagship-ops-v194-action-bars"></script><script src="user-privileges.js?release=flagship-ops-v151-attendance"></script><script src="stock-count.js?release=flagship-ops-v151-attendance"></script><script>
 (function(){
 "use strict";
 
@@ -6718,7 +6728,7 @@ const oldJcOpen=jcOpen_;jcOpen_=async function(id,pdf,returnTo){let j=await orig
 <script src="./ops-dashboard.js?release=flagship-ops-v151-attendance"></script>
 <script src="./ops-updates-v135.js?release=flagship-ops-v172-calendar-confirm"></script>
 
-<script src="./attendance-review.js?release=flagship-ops-v193-proposal-ready"></script><nav id="fsBottomNav" class="fs-bottom-nav hidden" aria-label="Primary navigation">
+<script src="./attendance-review.js?release=flagship-ops-v194-action-bars"></script><nav id="fsBottomNav" class="fs-bottom-nav hidden" aria-label="Primary navigation">
   <button type="button" data-screen="screenHome" aria-label="Home"><span aria-hidden="true">⌂</span><small>Home</small></button>
   <button type="button" data-screen="screenCalendar" data-permission="calendar.view" aria-label="Calendar"><span aria-hidden="true">▦</span><small>Calendar</small></button>
   <button type="button" data-screen="screenProps" data-permission="proposals.view" aria-label="Estimates"><span aria-hidden="true">▤</span><small>Estimate</small></button>
