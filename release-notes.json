@@ -1,7 +1,8 @@
 {
-  "version": "flagship-ops-v192-proposal-pdf",
-  "date": "2026-12-22",
+  "version": "flagship-ops-v193-proposal-ready",
+  "date": "2026-12-23",
   "changes": [
+    "PDF readiness and page-count feedback with a manual download link. Edited proposals invalidate the previous PDF rather than keeping a stale link.",
     "Flagship Value Proposal: one native A4 PDF generator for Save and Share, with branded pages, selectable text, repeated section headings, intact line items and client acceptance. No external PDF library or oversized screenshot needed.",
     "Central Flagship inspections, proposal/quote drafts and full Job Card photos via private versioned payload storage; administrator dedicated workbook write/read diagnostics.",
     "Home schedule reads only today rather than requesting all bookings.",

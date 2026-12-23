@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="flagship-release" content="flagship-ops-v192-proposal-pdf">
+<meta name="flagship-release" content="flagship-ops-v193-proposal-ready">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1F4E79">
@@ -1418,7 +1418,7 @@ input::placeholder,textarea::placeholder{color:currentColor;opacity:.8}
 </div>
 
 <div class="actionbar hidden" id="pbar">
-  <div class="count"><b id="pbarTot">R0</b>incl VAT</div>
+  <div class="count"><b id="pbarTot">R0</b>incl VAT<br><span id="vpPdfStatus" role="status" aria-live="polite"></span> <a id="vpPdfDownload" hidden style="color:#fff;text-decoration:underline" download>Download PDF</a></div>
   <button class="btn ghost" type="button" id="vpAdd2">Add item</button>
   <button class="btn" type="button" id="vpPrint">Save as PDF</button>
   <button class="btn ghost" type="button" id="vpPublish2">Send to Customer</button>
@@ -1431,7 +1431,7 @@ input::placeholder,textarea::placeholder{color:currentColor;opacity:.8}
 </div>
 
 
-<script src="proposal-pdf.js?release=flagship-ops-v192-proposal-pdf"></script><script src="user-privileges.js?release=flagship-ops-v151-attendance"></script><script src="stock-count.js?release=flagship-ops-v151-attendance"></script><script>
+<script src="proposal-pdf.js?release=flagship-ops-v193-proposal-ready"></script><script src="user-privileges.js?release=flagship-ops-v151-attendance"></script><script src="stock-count.js?release=flagship-ops-v151-attendance"></script><script>
 (function(){
 "use strict";
 
@@ -4472,6 +4472,7 @@ function askLang(done){
 }
 
 function openProp(id){
+  vpClearPdf_();
   get1('props',id).then(function(p){
     VPID=id; VP=(p&&p.data)||vpBlank('af');
     resumeWrite_({screen:'screenProp',proposalId:id});
@@ -4752,6 +4753,7 @@ document.getElementById('vpShow').addEventListener('change',function(){
 });
 
 function vpSave(){
+  vpClearPdf_();
   if(!VPID)return;var id=VPID,t=(VP.client||'').trim()||(VP.address||'').trim()||'Untitled proposal';
   return put('props',{id:id,title:t,updated:Date.now(),data:VP}).then(function(){
     if(VPID!==id)return;var tag=document.getElementById('savedTag');tag.textContent=MEM?'temporary only':'saved';tag.className='saved';
@@ -5041,9 +5043,16 @@ document.getElementById('vpPublish2').addEventListener('click',vpPublish_);
 document.getElementById('vpEmail').addEventListener('input',function(){VP.customerEmail=this.value;vpSave();});
 document.getElementById('vpPhone').addEventListener('input',function(){VP.customerPhone=this.value;vpSave();});
 
+var vpPdfUrl_='',vpPdfRun_=0;
+function vpClearPdf_(){vpPdfRun_++;if(vpPdfUrl_)URL.revokeObjectURL(vpPdfUrl_);vpPdfUrl_='';var st=document.getElementById('vpPdfStatus'),a=document.getElementById('vpPdfDownload');if(st)st.textContent='';if(a){a.hidden=true;a.removeAttribute('href');}}
 document.getElementById('vpPrint').addEventListener('click',function(){
-  var b=this;b.disabled=true;b.textContent='Preparing PDF…';
-  vpBuildSharePdf_().then(function(doc){doc.save(vpFileName_());}).catch(function(e){alert('Value Proposal PDF could not be generated: '+String(e.message||e));}).finally(function(){b.disabled=false;b.textContent='Save as PDF';});
+  vpClearPdf_();var run=vpPdfRun_,b=this,st=document.getElementById('vpPdfStatus'),a=document.getElementById('vpPdfDownload'),id=VPID;b.disabled=true;b.textContent='Preparing PDF…';st.textContent='Preparing…';
+  Promise.resolve().then(vpBuildSharePdf_).then(function(doc){
+    if(run!==vpPdfRun_||VPID!==id)return;
+    var blob=doc.output('blob');if(!blob.size)throw Error('Empty proposal PDF');
+    vpPdfUrl_=URL.createObjectURL(blob);a.href=vpPdfUrl_;a.download=vpFileName_();a.hidden=false;
+    st.textContent='PDF ready · '+doc.pages+' pages';a.click();
+  }).catch(function(e){if(run===vpPdfRun_){st.textContent='PDF error · '+String(e.message||e);alert('Value Proposal PDF could not be generated: '+String(e.message||e));}}).finally(function(){b.disabled=false;b.textContent='Save as PDF';});
 });
 
 
@@ -6709,7 +6718,7 @@ const oldJcOpen=jcOpen_;jcOpen_=async function(id,pdf,returnTo){let j=await orig
 <script src="./ops-dashboard.js?release=flagship-ops-v151-attendance"></script>
 <script src="./ops-updates-v135.js?release=flagship-ops-v172-calendar-confirm"></script>
 
-<script src="./attendance-review.js?release=flagship-ops-v192-proposal-pdf"></script><nav id="fsBottomNav" class="fs-bottom-nav hidden" aria-label="Primary navigation">
+<script src="./attendance-review.js?release=flagship-ops-v193-proposal-ready"></script><nav id="fsBottomNav" class="fs-bottom-nav hidden" aria-label="Primary navigation">
   <button type="button" data-screen="screenHome" aria-label="Home"><span aria-hidden="true">⌂</span><small>Home</small></button>
   <button type="button" data-screen="screenCalendar" data-permission="calendar.view" aria-label="Calendar"><span aria-hidden="true">▦</span><small>Calendar</small></button>
   <button type="button" data-screen="screenProps" data-permission="proposals.view" aria-label="Estimates"><span aria-hidden="true">▤</span><small>Estimate</small></button>
