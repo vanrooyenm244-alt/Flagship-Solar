@@ -7,7 +7,7 @@ const navy='0.07 0.17 0.31', ink='0.13 0.19 0.25', muted='0.34 0.40 0.47', orang
 const win={'€':128,'‚':130,'ƒ':131,'„':132,'…':133,'†':134,'‡':135,'ˆ':136,'‰':137,'Š':138,'‹':139,'Œ':140,'Ž':142,'‘':145,'’':146,'“':147,'”':148,'•':149,'–':150,'—':151,'™':153,'š':154,'›':155,'œ':156,'ž':158,'Ÿ':159};
 function safe(v){return String(v??'').replace(/Ω/g,'ohm').replace(/→/g,' to ').replace(/×/g,'x').replace(/[^\x20-\x7e\xa0-\xff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—™š›œžŸ]/g,' ').replace(/[\\()]/g,'\\$&').replace(/[^\x20-\x7e]/g,c=>'\\'+(win[c]||c.charCodeAt(0)).toString(8).padStart(3,'0'));}
 function make(d,assets){
- let pages=[],p=[],y=TOP,section='',cont=false;
+ let pages=[],p=[],y=TOP,section='',cont=false,links=new Map();
  const ctx=typeof document!=='undefined'?document.createElement('canvas').getContext('2d'):null;
  function width(s,size,bold){if(ctx){ctx.font=(bold?'bold ':'')+size+'px Arial';return ctx.measureText(s).width;}return Array.from(s).reduce((a,c)=>a+(/[ilI.,' ]/.test(c)?0.28:/[MW@]/.test(c)?0.9:0.56)*size,0);}
  function wrap(v,max,size,bold){let out=[];String(v??'').replace(/\r/g,'').split('\n').forEach(line=>{let s='';line.trim().split(/\s+/).forEach(w=>{if(!w)return;while(width(w,size,bold)>max){if(s){out.push(s);s='';}let i=1;while(i<w.length&&width(w.slice(0,i+1),size,bold)<=max)i++;out.push(w.slice(0,i));w=w.slice(i);}if(s&&width(s+' '+w,size,bold)>max){out.push(s);s='';}s+=(s?' ':'')+w;});out.push(s);});return out;}
@@ -40,24 +40,28 @@ function make(d,assets){
  (short?title:wrap(d.en?'Value Proposal':'Waardevoorstel',WIDTH-12,24,true)).forEach(v=>{txt(v,(W-width(v,24,true))/2,ct,24,true,'1 1 1');ct+=28;});
  if(short){[cl,sub,ref].forEach((arr,i)=>{let sz=i===0?14:10;arr.forEach(v=>{txt(v,(W-width(v,sz,i===0))/2,ct,sz,i===0,'1 1 1');ct+=i===0?18:13;});});}
  else txt(d.en?'Customer details on the following page':'Kliëntbesonderhede op die volgende bladsy',L+7,ct+8,11,false,'1 1 1');
- pages.push(p);p=[];newPage();
- if(!short){begin(d.en?'Proposal details':'Voorstelbesonderhede');[d.title,d.client,d.sub,d.ref].forEach(v=>paragraph(v));}
- begin(d.labels.now,85);cards(d.nowCards);narratives(d.now);y+=8;
- begin(d.labels.prop,85);cards(d.propCards);d.spec.forEach(a=>row(a[0],a[1]));y+=10;narratives(d.story);narratives(d.prop);y+=8;
+ if(!d.quoteOnly)pages.push(p);p=[];newPage();if(d.quoteOnly){begin(d.title||'Quotation',45);paragraph(d.client);paragraph(d.sub);paragraph(d.ref);}
+ if(!short&&!d.quoteOnly){begin(d.en?'Proposal details':'Voorstelbesonderhede');[d.title,d.client,d.sub,d.ref].forEach(v=>paragraph(v));}
+ if(!d.quoteOnly){begin(d.labels.now,85);cards(d.nowCards);narratives(d.now);y+=8;
+ begin(d.labels.prop,85);cards(d.propCards);d.spec.forEach(a=>row(a[0],a[1]));y+=10;narratives(d.story);narratives(d.prop);y+=8;}
  begin(d.labels.lines,28);d.items.forEach(item);
  if(d.showPrices){ensure(86);y+=8;d.totals.forEach((a,i)=>{if(i===d.totals.length-1){rect(L,y-2,WIDTH,25,navy);txt(a[0],L+10,y+14,12,true,'1 1 1');txt(a[1],R-10-width(a[1],12,true),y+14,12,true,'1 1 1');y+=29;}else{txt(a[0],L,y+11,10.5,false);txt(a[1],R-width(a[1],10.5,true),y+11,10.5,true);y+=17;}});}
- y+=12;begin(d.labels.ie,45);
+ if(!d.quoteOnly){y+=12;begin(d.labels.ie,45);
  [[d.labels.incl,d.incl],[d.labels.excl,d.excl]].forEach(a=>{if(!String(a[1]||'').trim())return;ensure(48);paragraph(a[0],{bold:true,color:navy,gap:5});narratives(a[1]);});y+=8;
  begin(d.labels.scope,48);narratives(d.scope);y+=8;
- begin(d.labels.steps,48);narratives(d.steps);y+=8;
+ begin(d.labels.steps,48);narratives(d.steps);y+=8;}
  begin(d.labels.terms,48);narratives(d.terms);y+=8;
  begin(d.labels.accept,170);paragraph(d.acceptBody);d.sign.forEach(a=>row(a[0],a[1]));
+ let accept=String(d.acceptUrl||'');if(/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec\?action=quoteReview&company=(fs|hi)&token=[a-f0-9]{64}$/.test(accept)){
+   ensure(64);rect(L,y,WIDTH,36,'0.09 0.37 0.23');txt(d.en?'Review and accept quotation online':'Hersien en aanvaar kwotasie aanlyn',L+12,y+23,14,true,'1 1 1');
+   links.set(p,{rect:[L,H-y-36,R,H-y],uri:accept});y+=48;paragraph(d.en?'Click the button to review this exact quote and confirm acceptance.':'Klik om hierdie presiese kwotasie te hersien en te aanvaar.',{size:9});
+ }
  ensure(97);y+=8;d.signFields.forEach(s=>{txt(s,L,y+12,10,true);rule(L+110,y+14,WIDTH-110,muted);y+=28;});
  if(p.length)pages.push(p);
  for(let i=1;i<pages.length;i++){p=pages[i];rule(L,799,WIDTH);txt('Flagship Solar  |  071 527 3924  |  www.flagshipsolar.co.za',L,815,8.8,false,muted);let s=(d.en?'Page ':'Bladsy ')+(i+1)+' / '+pages.length;txt(s,R-width(s,8.8,false),815,8.8,false,muted);}
  let o=['<< /Type /Catalog /Pages 2 0 R >>','','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'],images=[];
  for(const [name,a] of Object.entries(assets)){if(!a)continue;let hex=Array.from(a.bytes,b=>b.toString(16).padStart(2,'0')).join('')+'>';images.push('/'+name+' '+(o.length+1)+' 0 R');o.push('<< /Type /XObject /Subtype /Image /Width '+a.w+' /Height '+a.h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter [/ASCIIHexDecode /DCTDecode] /Length '+hex.length+' >>\nstream\n'+hex+'\nendstream');}
- let kids=[];pages.forEach(lines=>{let i=o.length+1,stream=lines.join('\n')+'\n';kids.push(i+' 0 R');o.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << '+images.join(' ')+' >> >> /Contents '+(i+1)+' 0 R >>','<< /Length '+stream.length+' >>\nstream\n'+stream+'endstream');});
+ let kids=[];pages.forEach(lines=>{let i=o.length+1,stream=lines.join('\n')+'\n',link=links.get(lines);kids.push(i+' 0 R');o.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << '+images.join(' ')+' >> >> /Contents '+(i+1)+' 0 R '+(link?'/Annots ['+(i+2)+' 0 R]':'')+' >>','<< /Length '+stream.length+' >>\nstream\n'+stream+'endstream');if(link)o.push('<< /Type /Annot /Subtype /Link /Rect ['+link.rect.join(' ')+'] /Border [0 0 0] /A << /S /URI /URI ('+safe(link.uri)+') >> >>');});
  o[1]='<< /Type /Pages /Count '+pages.length+' /Kids ['+kids.join(' ')+'] >>';
  let pdf='%PDF-1.4\n',offsets=[0];o.forEach((v,i)=>{offsets.push(pdf.length);pdf+=(i+1)+' 0 obj\n'+v+'\nendobj\n';});let x=pdf.length;pdf+='xref\n0 '+offsets.length+'\n0000000000 65535 f \n';offsets.slice(1).forEach(n=>pdf+=String(n).padStart(10,'0')+' 00000 n \n');pdf+='trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+x+'\n%%EOF\n';return new TextEncoder().encode(pdf);
 }

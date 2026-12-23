@@ -1,0 +1,24 @@
+name: Quote acceptance checks
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps-script/**'
+      - 'tests/quote-acceptance.test.cjs'
+      - 'proposal-pdf.js'
+      - 'quote-acceptance-client.js'
+      - 'flagship-quote-issue.js'
+      - '.github/workflows/quote-acceptance-checks.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-quote-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test all modules and isolated Xero quote acceptance
+        run: node --test tests/*.test.cjs

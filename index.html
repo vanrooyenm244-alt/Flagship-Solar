@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="flagship-release" content="flagship-ops-v194-action-bars">
+<meta name="flagship-release" content="flagship-ops-v195-quote-acceptance">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1F4E79">
@@ -794,7 +794,7 @@ table.page{border-collapse:collapse}
   <script src="./supabase-config.js?release=flagship-ops-v151-attendance"></script>
   <script src="./supabase-client.js?release=flagship-ops-v151-attendance"></script>
   <script src="./timesheet-sync.js?release=flagship-ops-v151-attendance"></script>
-<script src="vendor/rrule.min.js?release=flagship-ops-v151-attendance"></script><script src="timetree-calendar.8f9594366230.js"></script><link rel="stylesheet" href="calendar-ui.6f647da4d4a8.css"><style>.dy.has-overtime,.dy.has-overtime .fl{background:#fff3a0!important;color:#172433!important}.dy.has-overtime input{background:#fffdf0;color:#172433}</style><link rel="stylesheet" href="./ops-theme.css?release=flagship-ops-v194-action-bars"><script defer src="./ops-theme.js?release=flagship-ops-v194-action-bars"></script><style>
+<script src="vendor/rrule.min.js?release=flagship-ops-v151-attendance"></script><script src="timetree-calendar.8f9594366230.js"></script><link rel="stylesheet" href="calendar-ui.6f647da4d4a8.css"><style>.dy.has-overtime,.dy.has-overtime .fl{background:#fff3a0!important;color:#172433!important}.dy.has-overtime input{background:#fffdf0;color:#172433}</style><link rel="stylesheet" href="./ops-theme.css?release=flagship-ops-v195-quote-acceptance"><script defer src="./ops-theme.js?release=flagship-ops-v195-quote-acceptance"></script><style>
 @media screen {
 [data-field-contrast]{color:var(--field-contrast)!important}
 .maps-address-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 10px;font-size:13px}
@@ -1441,7 +1441,7 @@ input::placeholder,textarea::placeholder{color:currentColor;opacity:.8}
 </div>
 
 
-<script src="proposal-pdf.js?release=flagship-ops-v194-action-bars"></script><script src="user-privileges.js?release=flagship-ops-v151-attendance"></script><script src="stock-count.js?release=flagship-ops-v151-attendance"></script><script>
+<script src="proposal-pdf.js?release=flagship-ops-v195-quote-acceptance"></script><script src="user-privileges.js?release=flagship-ops-v151-attendance"></script><script src="stock-count.js?release=flagship-ops-v151-attendance"></script><script>
 (function(){
 "use strict";
 
@@ -4498,7 +4498,7 @@ function openProp(id){
     var ve=document.getElementById('vpEmail'); if(ve) ve.value=VP.customerEmail||'';
     var vp=document.getElementById('vpPhone'); if(vp) vp.value=VP.customerPhone||'';
     var vx=document.getElementById('vpXeroPicked'); if(vx) vx.textContent=VP.xeroContact?'Xero customer: '+VP.xeroContact.name:'';
-    var vs=document.getElementById('vpPublishStatus'); if(vs) vs.innerHTML=VP.publishUrl?'<b>'+esc(VP.publishStatus||'SENT')+'</b> — <a target="_blank" rel="noopener" href="'+esc(VP.publishUrl)+'">Open customer link</a>':'Not sent yet.';
+    var vs=document.getElementById('vpPublishStatus'); if(vs)vs.textContent=VP.xeroDirect&&VP.xeroDirect.issued?'Issued before — refresh Xero status to retrieve the current link.':'Preview — issue the reviewed proposal to create a customer acceptance link.';
     vpMirrorAll();
     backTo='screenProps';
     document.getElementById('savedTag').textContent='proposal';
@@ -4763,7 +4763,7 @@ document.getElementById('vpShow').addEventListener('change',function(){
 });
 
 function vpSave(){
-  vpClearPdf_();
+  vpClearPdf_();var issueStatus=document.getElementById('vpPublishStatus');if(issueStatus)issueStatus.textContent='';
   if(!VPID)return;var id=VPID,t=(VP.client||'').trim()||(VP.address||'').trim()||'Untitled proposal';
   return put('props',{id:id,title:t,updated:Date.now(),data:VP}).then(function(){
     if(VPID!==id)return;var tag=document.getElementById('savedTag');tag.textContent=MEM?'temporary only':'saved';tag.className='saved';
@@ -5109,18 +5109,18 @@ function vpFileName_(){
   var no=(VP.no||'VP').trim(), name=(VP.client||'Customer').trim();
   return ('FS-'+no+' Value Proposal - '+name+'.pdf').replace(/[\\\/:*?"<>|]/g,'').replace(/\s+/g,' ').trim();
 }
-function vpBuildSharePdf_(){
+function vpBuildSharePdf_(issued){
   vpMirrorAll();vpCover();vpCalc();vpLines();
   var source=document.getElementById('screenProp'),en=VP.lang==='en';
   function tx(sel){var e=source.querySelector(sel);return e?(e.innerText||e.textContent||'').trim():'';}
   function label(k){return tx('[data-t="'+k+'"]');}
   function cards(ids){return ids.map(function(id){var e=source.querySelector('#'+id);return [e.textContent.trim(),e.parentNode.querySelector('.u').textContent.trim()];});}
   function pair(el){return Array.from(el.children).map(function(c){return (c.innerText||c.textContent||'').trim();});}
-  var d={en:en,title:tx('#cvTitle'),client:tx('#cvClient'),sub:tx('#cvSub'),ref:VP.no||'',showPrices:!!VP.showPrices,
+  var d={en:en,title:tx('#cvTitle'),client:tx('#cvClient'),sub:tx('#cvSub'),ref:issued&&issued.quoteNumber||VP.no||'',showPrices:!!VP.showPrices,
     labels:{now:label('h_now'),prop:label('h_prop'),lines:label('h_lines'),ie:label('h_ie'),incl:label('h_incl'),excl:label('h_excl'),scope:label('h_scope'),steps:label('h_steps'),terms:label('h_terms'),accept:label('a_head')},
     nowCards:cards(['oBill','oKwhM','oKwhD','oTar']),propCards:cards(['oKwp','oPeak','oGen','oCov']),
     now:VP.now,prop:VP.prop,story:tx('#oStory'),spec:Array.from(source.querySelectorAll('.vpspec tr')).map(pair),
-    items:VP.items.map(function(it){var q=it.qty==null?1:it.qty;return {desc:vpItemDesc_(it),spec:it.spec,qty:q,amount:money(q*it.sell)};}),
+    items:VP.items.map(function(it){var q=it.qty==null?1:it.qty;return {desc:vpItemDesc_(it),spec:it.spec,qty:q,amount:money(q*it.sell)};}),acceptUrl:issued&&issued.url||'',
     totals:Array.from(source.querySelectorAll('#vpTot>div')).map(pair),
     incl:VP.incl,excl:VP.excl,scope:VP.scope,steps:VP.steps,terms:VP.terms,acceptBody:label('a_body'),
     sign:Array.from(source.querySelectorAll('.vpsign>div')).map(pair),signFields:[label('a_name'),label('a_sig'),label('a_date')]};
@@ -5306,6 +5306,7 @@ function showQuote(){if(!hasPermission_('quotes.view')){showHome();return;}
   xeroStatus_();
 }
 function qbSave(){
+  var issueStatus=document.getElementById('qbStatus');if(issueStatus)issueStatus.textContent='';
   put('cfg',{id:'quoteDraft',client:QB.client,title:QB.title,ref:QB.ref,expiry:QB.expiry,xeroContact:QB.xeroContact,xeroQuote:QB.xeroQuote||null,items:QB.items}).catch(function(){alert('Quote draft could not be saved on this phone.');});
 }
 window.FlagshipQuoteBridge={read:apiGet,request:api,getQuote:function(){return QB;},save:qbSave};
@@ -6728,7 +6729,7 @@ const oldJcOpen=jcOpen_;jcOpen_=async function(id,pdf,returnTo){let j=await orig
 <script src="./ops-dashboard.js?release=flagship-ops-v151-attendance"></script>
 <script src="./ops-updates-v135.js?release=flagship-ops-v172-calendar-confirm"></script>
 
-<script src="./attendance-review.js?release=flagship-ops-v194-action-bars"></script><nav id="fsBottomNav" class="fs-bottom-nav hidden" aria-label="Primary navigation">
+<script src="./attendance-review.js?release=flagship-ops-v195-quote-acceptance"></script><nav id="fsBottomNav" class="fs-bottom-nav hidden" aria-label="Primary navigation">
   <button type="button" data-screen="screenHome" aria-label="Home"><span aria-hidden="true">⌂</span><small>Home</small></button>
   <button type="button" data-screen="screenCalendar" data-permission="calendar.view" aria-label="Calendar"><span aria-hidden="true">▦</span><small>Calendar</small></button>
   <button type="button" data-screen="screenProps" data-permission="proposals.view" aria-label="Estimates"><span aria-hidden="true">▤</span><small>Estimate</small></button>
@@ -6784,7 +6785,7 @@ const oldJcOpen=jcOpen_;jcOpen_=async function(id,pdf,returnTo){let j=await orig
 })();
 
 fieldAddressSearch_(document.getElementById('calSite'),function(q){return window.FlagshipQuoteBridge.read({action:'calendarAddressSearch',q:q});});
-</script></body>
+</script><script src="./quote-acceptance-client.js?release=flagship-ops-v195-quote-acceptance"></script><script src="./flagship-quote-issue.js?release=flagship-ops-v195-quote-acceptance"></script></body>
 </html>
 
 

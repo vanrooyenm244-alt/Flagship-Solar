@@ -2,6 +2,8 @@
 function doGet(e){
  var p=e&&e.parameter||{},body={user:p.user,pass:p.pass,action:p.action,company:p.company,id:p.id,from:p.from,to:p.to,bookingId:p.bookingId,jobNo:p.jobNo,kind:p.kind};
  try{
+  if(p.action==='quoteReview')return qaReview_(p.company,p.token);
+  if(p.action==='quoteAcceptanceVersion')return out_({ok:true,version:QA_VERSION_});
   workCalendarPermissions_();
   if(p.action==='centralDraftList')return out_(crDraftList_(body));
   if(p.action==='centralDraftRead')return out_(crDraftRead_(body));
@@ -24,8 +26,21 @@ function doGet(e){
  return attendanceLegacyGet_(e);
 }
 function doPost(e){
+ var form=e&&e.parameter||{};
+ if(form.action==='proposalLegacyConfirm'){
+  if(form.confirmed!=='yes'||!String(form.name||'').trim())return HtmlService.createHtmlOutput('<p>Confirmation and your name are required.</p>');
+  var legacy=qaLock_(function(){return proposalAccept_(form.token||'',form.name);});
+  return HtmlService.createHtmlOutput('<h2>'+ (legacy.ok?'Proposal accepted':'Acceptance failed')+'</h2><p>'+escXeroHtml_(legacy.ok?'Your acceptance has been recorded. The office will process this previous proposal.':legacy.error)+'</p>');
+ }
  var body={};try{body=JSON.parse(e&&e.postData&&e.postData.contents||'{}');}catch(ignore){return attendanceLegacyPost_(e);}
  try{
+  if(body.action==='userAccess')return permissionGet_(body,body);
+  if(body.action==='hiRead')return hiReadPost_(body);
+  if(body.action==='quoteAcceptanceVersion')return out_({ok:true,version:QA_VERSION_});
+  if(body.action==='quoteAcceptanceHealth')return out_(qaHealth_(body));
+  if(body.action==='quoteCustomerIssue')return out_(qaIssue_(body));
+  if(body.action==='quoteCustomerStatus')return out_(qaStatus_(body));
+  if(body.action==='quoteCustomerInbox')return out_(qaInbox_(body));
   workCalendarPermissions_();
   if(body.action==='centralDraftSave')return out_(crDraftSave_(body));
   if(body.action==='centralStorageHealth')return out_(crHealth_(body));
@@ -53,3 +68,13 @@ function doPost(e){
 
 
 
+
+
+/* Credential-free URL for Hi Service reads. Never forward OAuth or mutation actions. */
+function hiReadPost_(body){
+ var allowed=['userAccess','userPermissions','me','workers','entries','timesheetAll','attendanceHistory','attendanceRecords','timesheetPending','hiClockStatus','hiStock','hiStockReport','hiXeroContacts','hiXeroStatus','hiQuoteCatalog','hiQuoteDraftList','hiCalendar','calendar','googleCalendarStatus','timeTreeGoogleStatus','hiCalendarAddressSearch','calendarAddressSearch','jobCards','hiTimeTreePhotos','quoteJob','hiQuoteJob','poRecent','xeroContacts','xeroItems','xeroStatus','prices','centralDraftList','centralDraftRead','users'];
+ var a=String(body.readAction||'');if(allowed.indexOf(a)<0)throw Error('Read route not allowed: '+a);
+ var p=Object.assign(Object.create(null),body.params||{});['action','user','pass','company','code','state','token','error'].forEach(function(k){delete p[k];});
+ p.action=a;p.user=body.user;p.pass=body.pass;p.company='Hi Service';if(p.refresh!=null)p.refresh=String(p.refresh);
+ return doGet({parameter:p});
+}

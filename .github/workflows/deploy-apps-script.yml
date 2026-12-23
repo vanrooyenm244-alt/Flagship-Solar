@@ -2,7 +2,7 @@ name: Deploy Apps Script backend
 
 on:
   workflow_run:
-    workflows: ["Flagship completion checks", "Hi Service photo checks", "Quote job calendar checks"]
+    workflows: ["Flagship completion checks", "Hi Service photo checks", "Quote job calendar checks", "Quote acceptance checks"]
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -65,7 +65,8 @@ jobs:
           && github.event.workflow_run.event == 'push'
           && (github.event.workflow_run.name == 'Flagship completion checks'
           || github.event.workflow_run.name == 'Hi Service photo checks'
-          || github.event.workflow_run.name == 'Quote job calendar checks')) }}
+          || github.event.workflow_run.name == 'Quote job calendar checks'
+          || github.event.workflow_run.name == 'Quote acceptance checks')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:

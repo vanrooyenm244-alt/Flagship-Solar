@@ -1,7 +1,8 @@
 {
-  "version": "flagship-ops-v194-action-bars",
+  "version": "flagship-ops-v195-quote-acceptance",
   "date": "2026-12-23",
   "changes": [
+    "Customer quote issue/acceptance: match Xero customer, line items and totals, issue a PDF with a revision-specific approval link, durable signed status and admin acceptance inbox. Requires corresponding shared backend deployment.",
     "Fixed proposal and inspection action bars being covered by bottom navigation; moved theme control into header and allow PDF actions to wrap on mobile.",
     "PDF readiness and page-count feedback with a manual download link. Edited proposals invalidate the previous PDF rather than keeping a stale link.",
     "Flagship Value Proposal: one native A4 PDF generator for Save and Share, with branded pages, selectable text, repeated section headings, intact line items and client acceptance. No external PDF library or oversized screenshot needed.",
