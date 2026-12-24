@@ -1,5 +1,5 @@
 /* Atomic app shell. Versioned assets keep open pages consistent during updates. */
-const CACHE = 'flagship-ops-v196-quote-acceptance';
+const CACHE = 'flagship-ops-v197-fast-approval';
 const SHELL = [
   "./quote-acceptance-client.js?release=flagship-ops-v196-quote-acceptance",
   "./proposal-pdf.js?release=flagship-ops-v196-quote-acceptance",
@@ -29,7 +29,7 @@ const SHELL = [
   "./purchase-orders.js?release=flagship-ops-v151-attendance",
   "./po-inventory.js?release=flagship-ops-v151-attendance"
 ];
-SHELL.push("./attendance-review.js?release=flagship-ops-v196-quote-acceptance");
+SHELL.push("./attendance-review.js?release=flagship-ops-v197-fast-approval");
 const REQUIRED = SHELL.filter(p=>/\.(?:js|css)(?:\?|$)/.test(p)||p==='./index.html'||p==='./');
 const MANUAL_GRANT_CACHE='manual-update-approval-flagship';
 async function requireManualUpdateApproval(){

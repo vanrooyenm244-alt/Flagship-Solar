@@ -1,7 +1,8 @@
 {
-  "version": "flagship-ops-v196-quote-acceptance",
-  "date": "2026-12-23",
+  "version": "flagship-ops-v197-fast-approval",
+  "date": "2026-12-24",
   "changes": [
+    "Timesheet approvals no longer block other entries while saving. Each review is confirmed by the server, and records refresh once after the queue finishes.",
     "Live quote-control initialization fixed inside the app scope.",
     "Customer quote issue/acceptance: match Xero customer, line items and totals, issue a PDF with a revision-specific approval link, durable signed status and admin acceptance inbox. Requires corresponding shared backend deployment.",
     "Fixed proposal and inspection action bars being covered by bottom navigation; moved theme control into header and allow PDF actions to wrap on mobile.",

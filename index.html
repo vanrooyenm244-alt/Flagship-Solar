@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="flagship-release" content="flagship-ops-v196-quote-acceptance">
+<meta name="flagship-release" content="flagship-ops-v197-fast-approval">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1F4E79">
@@ -6249,7 +6249,9 @@ document.getElementById('tsSend').addEventListener('click',async function(){
     await tsRefresh_();await flushQueue();await loadTsApprovals_();
   }catch(e){tsError_(e);}finally{btn.disabled=false;}
 });
+var TSREVIEWQUEUE=null;
 async function loadTsApprovals_(){
+  if(TSREVIEWQUEUE&&TSREVIEWQUEUE.busy)return;
   var box=document.getElementById('tsApprovals');if(!box)return;
   if(!ME||ME.role!=='Admin'||!CFG.url){box.innerHTML='';return;}
   var u=CFG.url+'?action=timesheetPending&company=Flagship%20Solar&user='+encodeURIComponent(ME.username)+'&pass='+encodeURIComponent(ME.pass);
@@ -6292,27 +6294,42 @@ async function loadTsApprovals_(){
     ' <button type="button" id="tsReloadApprovals">Refresh</button>'+
     (entries.length?groupHtml:'<div>No submissions waiting.</div>')+'</div>';
   box.querySelector('#tsReloadApprovals').onclick=function(){loadTsApprovals_().catch(tsError_);};
-  async function review(x,decision){
+  var messages=[],confirmed=0,owner=JSON.stringify([CFG.url,ME.username,ME.pass]);
+  function currentOwner(){return ME&&JSON.stringify([CFG.url,ME.username,ME.pass]);}
+  var status=document.createElement('p');status.setAttribute('role','status');box.prepend(status);
+  var reload=box.querySelector('#tsReloadApprovals');
+  var queue=window.createAttendanceReviewQueue(async function(){
+    if(TSREVIEWQUEUE===queue)TSREVIEWQUEUE=null;
+    if(currentOwner()!==owner){box.innerHTML='';return;}
+    try{await loadTsApprovals_();await fetchTimesheetAll();}
+    catch(e){messages.push('Refresh failed: '+String(e.message||e));}
+    if(currentOwner()!==owner)return;
+    var summary=document.createElement('p');summary.setAttribute('role','status');
+    summary.textContent=confirmed+' review(s) confirmed by server.'+(messages.length?' Check records before retrying: '+messages.join('; '):'');
+    box.prepend(summary);reload.disabled=false;
+  });
+  TSREVIEWQUEUE=queue;
+  function runReview(x,decision){
+    if(queue.has(x.id)||currentOwner()!==owner)return;
     if(!confirm((decision==='approve'?'Approve and write to Google Sheets':'Reject')+' '+x.worker+' on '+x.date+'?'))return;
     var reason=decision==='reject'?prompt('Reason for rejection:','Incorrect times / date'):'';
     if(reason===null)return;
-    var response=await fetch(CFG.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
-      body:JSON.stringify({action:'timesheetReview',company:'Flagship Solar',user:ME.username,pass:ME.pass,id:x.id,decision:decision,reason:reason||''})});
-    if(!response.ok)throw Error('Review request failed');
-    var result=await response.json();if(!result.ok)throw Error(result.error||'Review not saved');
-    await loadTsApprovals_();await fetchTimesheetAll();
-  }
-  var reviewBusy=false;
-  async function runReview(x,decision){
-    if(reviewBusy)return;
-    reviewBusy=true;
-    box.querySelectorAll('[data-ts-approve],[data-ts-reject]').forEach(function(btn){btn.disabled=true;});
-    try{await review(x,decision);}
-    catch(e){alert(String(e.message||e));}
-    finally{
-      reviewBusy=false;
-      box.querySelectorAll('[data-ts-approve],[data-ts-reject]').forEach(function(btn){btn.disabled=false;});
-    }
+    var i=entries.indexOf(x),approve=box.querySelector('[data-ts-approve="'+i+'"]'),reject=box.querySelector('[data-ts-reject="'+i+'"]');
+    if(!queue.enqueue(x.id,async function(){
+      if(currentOwner()!==owner)throw Error('Session changed; review not sent');
+      var result=await fetch(CFG.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'timesheetReview',company:'Flagship Solar',user:ME.username,pass:ME.pass,id:x.id,decision:decision,reason:reason||''})});
+      if(!result.ok)throw Error('Review request failed');
+      var data=await result.json();if(!data.ok)throw Error(data.error||'Review not saved');
+    },function(error){
+      if(error)messages.push(x.worker+' '+x.date+': '+String(error.message||error));else confirmed++;
+      var selected=decision==='approve'?approve:reject;
+      if(selected)selected.textContent=error?'Check status':(decision==='approve'?'Approved':'Rejected');
+      status.textContent=queue.size?queue.size+' review(s) still saving…':'Refreshing confirmed records…';
+    }))return;
+    if(approve)approve.disabled=true;if(reject)reject.disabled=true;
+    var selected=decision==='approve'?approve:reject;if(selected)selected.textContent='Saving…';
+    reload.disabled=true;
+    status.textContent=queue.size+' review(s) saving… You can review the next entry.';
   }
   entries.forEach(function(x,i){
     var approve=box.querySelector('[data-ts-approve="'+i+'"]');
@@ -6613,7 +6630,7 @@ window.FlagshipCalendarBridge={company:'Flagship Solar',host:'screenCalendar',re
  // calNew already started the single technician request; its response reads CAL_EDIT.
  },openCard:function(e){return calOpen_(e.id,true);},newOnDay:function(day){document.getElementById('calNew').click();document.getElementById('calDate').value=day;}
 };
-window.AttendanceBridge={read:function(p){return apiGet(p)},request:function(p){return api(p)},worker:function(){return typeof canonicalWorkerName_==='function'?canonicalWorkerName_():ME.name||ME.username}};
+window.AttendanceBridge={sessionKey:function(){return JSON.stringify([CFG.url,ME&&ME.username,ME&&ME.pass])},read:function(p){return apiGet(p)},request:function(p){return api(p)},worker:function(){return typeof canonicalWorkerName_==='function'?canonicalWorkerName_():ME.name||ME.username}};
 setInterval(function(){if(!document.hidden&&document.getElementById('screenCalendar')&&!document.getElementById('screenCalendar').classList.contains('hidden'))showCalendar(true);},300000);
 window.addEventListener("load",function(){QuoteJobCalendar.init({
  company:'fs',identity:function(){return ME&&ME.username?JSON.stringify([ME.username,ME.pass,CFG.url]):'';},
@@ -6781,7 +6798,7 @@ const settings=$('screenSettings');if(settings){let panel=document.createElement
 <script src="./ops-dashboard.js?release=flagship-ops-v151-attendance"></script>
 <script src="./ops-updates-v135.js?release=flagship-ops-v172-calendar-confirm"></script>
 
-<script src="./attendance-review.js?release=flagship-ops-v196-quote-acceptance"></script><nav id="fsBottomNav" class="fs-bottom-nav hidden" aria-label="Primary navigation">
+<script src="./attendance-review.js?release=flagship-ops-v197-fast-approval"></script><nav id="fsBottomNav" class="fs-bottom-nav hidden" aria-label="Primary navigation">
   <button type="button" data-screen="screenHome" aria-label="Home"><span aria-hidden="true">⌂</span><small>Home</small></button>
   <button type="button" data-screen="screenCalendar" data-permission="calendar.view" aria-label="Calendar"><span aria-hidden="true">▦</span><small>Calendar</small></button>
   <button type="button" data-screen="screenProps" data-permission="proposals.view" aria-label="Estimates"><span aria-hidden="true">▤</span><small>Estimate</small></button>
