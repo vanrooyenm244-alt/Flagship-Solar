@@ -6,9 +6,10 @@ var view=document.createElement('section');view.className='ops-screen';
 view.innerHTML='<div class="ops-hero"><div><div class="ops-welcome-label">WELCOME BACK</div><div class="ops-welcome">Flagship Ops</div><div class="ops-tagline">Manage jobs. Keep things moving.</div></div></div>'+
 '<div class="ops-menu"><button type="button" data-ops="sales" aria-pressed="false"><span class="symbol">▣</span><span><b>SALES &amp; JOBS</b><small>From enquiry to installation and completion ›</small></span></button><button type="button" class="internal" data-ops="internal" aria-pressed="false"><span class="symbol">⚒</span><span><b>INTERNAL</b><small>Staff, stock, vehicles, pricing and operations ›</small></span></button></div>'+
 '<div class="ops-label">QUICK ACTIONS</div><div class="ops-shortcuts"></div>'+
-'<div class="ops-label">MY OVERVIEW <small style="color:#92b4d1;font-weight:400;letter-spacing:0">Live totals not connected</small></div>'+
-'<div class="ops-overview"><div class="ops-stat"><span class="name">Site Visits</span><span class="val">—</span><span class="note">Not connected</span></div><div class="ops-stat"><span class="name">Quotes</span><span class="val">—</span><span class="note">Not connected</span></div><div class="ops-stat"><span class="name">Active Jobs</span><span class="val">—</span><span class="note">Not connected</span></div><div class="ops-stat"><span class="name">Invoices</span><span class="val">—</span><span class="note">Not connected</span></div></div>'+
-'<div class="ops-label">MY RECENT JOBS</div><div class="ops-recent">Recent jobs will appear here once the shared job-list feed is connected. No sample customer records are shown.</div>'+
+'<div class="ops-label">CENTRAL RECORDS <button type="button" class="btn ghost" data-overview-refresh>Refresh</button></div>'+
+'<div class="ops-overview" aria-label="Central records overview"><div class="ops-stat" data-overview="inspection"><span class="name">Inspections</span><span class="val">—</span><span class="note">Not loaded</span></div><div class="ops-stat" data-overview="quote"><span class="name">Saved quotes</span><span class="val">—</span><span class="note">Not loaded</span></div><div class="ops-stat" data-overview="proposal"><span class="name">Proposals</span><span class="val">—</span><span class="note">Not loaded</span></div><div class="ops-stat" data-overview="cards"><span class="name">Job Cards</span><span class="val">—</span><span class="note">Not loaded</span></div></div>'+
+'<p class="ops-overview-status" role="status">Tap Refresh to load the records available to your account. Counts are not sales, active jobs or invoices.</p>'+
+'<div class="ops-label">RECENT JOB CARDS</div><div class="ops-recent">Refresh to load your accessible Job Cards.</div>'+
 '<div class="ops-label ops-current">SELECT A SECTION</div><div class="ops-modules" id="opsSalesModules"></div><div class="ops-modules" id="opsInternalModules"></div>'+
 '<div class="ops-bottom"><button data-bottom="home"><span>⌂</span>Home</button><button data-bottom="jobs"><span>▣</span>Jobs</button><button data-bottom="calendar"><span>▦</span>Calendar</button><button data-bottom="internal"><span>⚙</span>More</button></div>';
 old.parentNode.insertBefore(view,old);
@@ -58,5 +59,26 @@ window.addEventListener('popstate',function(event){
 });
 history.replaceState({opsPage:'home'},'',location.pathname+location.search+'#ops-home');
 
+// Read-only overview: uses existing permission-gated reads, never creates/changes a record.
+var overviewButton=view.querySelector('[data-overview-refresh]'),overviewStatus=view.querySelector('.ops-overview-status'),overviewRecent=view.querySelector('.ops-recent'),overviewSession=null,overviewGeneration=0;
+function overviewReset(){overviewGeneration++;overviewSession=null;overviewButton.disabled=false;view.querySelectorAll('[data-overview]').forEach(function(box){box.querySelector('.val').textContent='—';box.querySelector('.note').textContent='Not loaded';});overviewRecent.textContent='Refresh to load your accessible Job Cards.';overviewStatus.textContent='Tap Refresh to load records available to your account.';}
+function overviewAllowed(name){var t=tile(name);return !!(t&&!t.classList.contains('hidden'));}
+function overviewSet(key,value,note){var b=view.querySelector('[data-overview="'+key+'"]');b.querySelector('.val').textContent=value;b.querySelector('.note').textContent=note;}
+function overviewRead(bridge,kind){return bridge.read(kind==='cards'?{action:'jobCards',company:'Flagship Solar'}:{action:'centralDraftList',kind:kind});}
+function overviewRows(kind,data){if(!data||data.ok===false)throw Error('Unavailable');if(kind==='cards'){if(!Array.isArray(data.jobCards))throw Error('Invalid records');return data.jobCards;}if(data.ready===false)throw Error('Storage not initialised');if(!Array.isArray(data.records))throw Error('Invalid records');return data.records;}
+overviewButton.addEventListener('click',async function(){
+ var bridge=window.AttendanceBridge;if(!bridge||!bridge.read||!bridge.sessionKey){overviewStatus.textContent='Connection unavailable';return;}
+ overviewReset();var owner=bridge.sessionKey(),mine=++overviewGeneration;overviewSession=owner;overviewButton.disabled=true;overviewStatus.textContent='Loading accessible central records…';
+ var items=[['inspection','jobs'],['quote','quote'],['proposal','props'],['cards','jobcards']];
+ function current(){return mine===overviewGeneration&&bridge.sessionKey()===owner&&!root.classList.contains('hidden');}
+ await Promise.all(items.map(async function(pair){var kind=pair[0];if(!overviewAllowed(pair[1])){overviewSet(kind,'—','Not permitted');return;}
+ try{var rows=overviewRows(kind,await overviewRead(bridge,kind));if(!current())return;overviewSet(kind,String(rows.length),'Central records');
+  if(kind==='cards'){overviewRecent.replaceChildren();if(!rows.length){overviewRecent.textContent='No accessible central Job Cards.';return;}
+   rows.slice().sort(function(a,b){return String(b.updated||b.date||'').localeCompare(String(a.updated||a.date||''));}).slice(0,5).forEach(function(r){var d=document.createElement('div');d.style.padding='7px 0';d.textContent=[r.number,r.customer,r.status].filter(Boolean).join(' · ')||'Job Card';overviewRecent.appendChild(d);});}
+ }catch(e){if(current()){overviewSet(kind,'—','Unavailable');if(kind==='cards')overviewRecent.textContent='Job Cards could not be loaded.';}}
+ }));
+ if(current()){overviewStatus.textContent='Central record counts refreshed · '+new Date().toLocaleTimeString();overviewButton.disabled=false;}
+});
+new MutationObserver(function(){var b=window.AttendanceBridge;if(root.classList.contains('hidden')||overviewSession!==null&&b&&b.sessionKey()!==overviewSession)overviewReset();}).observe(root,{attributes:true,attributeFilter:['class']});
 root.addEventListener('click',function(){setTimeout(sync,0);});new MutationObserver(function(){if(!root.classList.contains('hidden'))sync();}).observe(root,{attributes:true,attributeFilter:['class']});sync();
 })();
