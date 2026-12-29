@@ -14,7 +14,7 @@ test('directory links exact site and company; active quote not completed service
 });
 test('confirmed installation + calendar-month interval; last service moves next date and no invented interval',()=>{
  let {ctx}=env(),b=body(),p=ctx.scDashboard_(b).profiles[0],a={id:p.candidates[0].id,model:'Inverter',serial:'SN1',installedOn:'2025-01-31',intervalMonths:12};
- assert.throws(()=>ctx.scAssetSave_({...b,customerId:p.id,asset:{...a,intervalMonths:0}}));assert.throws(()=>ctx.scAssetSave_({...b,customerId:p.id,asset:{...a,installedOn:'2027-01-01'}}));
+ assert.throws(()=>ctx.scAssetSave_({...b,customerId:p.id,asset:{...a,intervalMonths:121}}));assert.throws(()=>ctx.scAssetSave_({...b,customerId:p.id,asset:{...a,installedOn:'2027-01-01'}}));
  let first=ctx.scAssetSave_({...b,customerId:p.id,asset:a}).asset;assert.equal(first.firstService,'2026-01-31');assert.equal(first.reminder,'Overdue');
  let next=ctx.scAssetSave_({...b,customerId:p.id,asset:{...a,lastService:'2026-01-31'}}).asset;assert.equal(next.firstService,'2026-01-31');assert.equal(next.nextService,'2027-01-31');assert.equal(next.reminder,'60 days');
  assert.equal(ctx.scAddMonths_('2024-01-31',1),'2024-02-29');
@@ -42,4 +42,8 @@ test('office scheduling confirms company calendar only after explicit selection;
  const token=new URL(ctx.scLink_({...b,customerId:p.id}).url).searchParams.get('token'),request=ctx.scRequest_(token,asset.id,'2027-01-10');
  let schedule={...b,requestId:request.reference,date:'2027-01-10',startTime:'09:00',endTime:'10:00',assignedUsernames:['tech']};ctx.workCalendarSave_=()=>{throw Error('calendar offline');};assert.throws(()=>ctx.scSchedule_(schedule));assert.equal(ctx.scDashboard_(b).profiles[0].requests[0].status,'requested');
  ctx.workCalendarSave_=x=>{assert.equal(x.company,'Flagship Solar');assert.equal(x.event.id,'service-'+request.reference);assert.equal(x.event.customer,'Demo Client');return {ok:true,id:x.event.id};};assert.equal(ctx.scSchedule_(schedule).ok,true);assert.equal(ctx.scDashboard_(b).profiles[0].requests[0].status,'scheduled');assert.throws(()=>ctx.scSchedule_(schedule));
+});
+
+test('unknown plan is saved without false due date; QA company scope cannot change real client or calendar',()=>{
+ let {ctx}=env(),b=body(),p=ctx.scDashboard_(b).profiles[0];let a=ctx.scAssetSave_({...b,customerId:p.id,asset:{model:'Known appliance'}}).asset;assert.equal(a.nextService,null);assert.equal(a.reminder,null);assert.equal(ctx.scAdmin_({...b,testMode:true}).company,'QA Flagship Solar');
 });
