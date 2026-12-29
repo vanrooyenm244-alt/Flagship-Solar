@@ -16,3 +16,14 @@ The tester used the current authenticated live web UIs. Existing business record
 | Flagship dashboard | placeholder identified; v198 adds read-only central counts and recent Job Cards | live refresh verified; additional role/error tests pending |
 | User management | source tests cover rights | test separate manager and field user; no privilege escalation |
 | Customer asset register / profitability / public quote | isolated pilot only, six domain-service tests | authentication, web UI, full Postgres migration, live test tenant and integration |
+
+### Customer dashboard acceptance
+- Open the two synthetic customer URLs from the console, each shows only its own equipment and history.
+- Check installation, first service and next service (including end-of-month).
+- Record an inspection or repair in the store; the schedule must not reset.
+- Record a completed service; next due date advances, first due date stays unchanged.
+- Verify an unconfigured asset does not invent a date.
+- Verify mismatched customer/asset and company access are rejected.
+- Revoke a link, reload the page and verify access is refused.
+- Check actual mobile UI, approved customer-visible summaries and live identity before release.
+Automated store and HTTP regression tests cover the backend cases; browser visual QA remains outstanding.

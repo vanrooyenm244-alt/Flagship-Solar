@@ -47,3 +47,21 @@ CREATE TABLE IF NOT EXISTS quote_request_lines (
 );
 CREATE INDEX IF NOT EXISTS asset_due_by_company ON assets(company_id,next_service);
 CREATE INDEX IF NOT EXISTS quote_requests_by_company ON quote_requests(company_id,created_at);
+-- Repeatable service plans and customer-visible completed work.
+CREATE TABLE IF NOT EXISTS service_plans (
+ company_id TEXT NOT NULL, asset_id TEXT NOT NULL, interval_months INTEGER NOT NULL CHECK(interval_months BETWEEN 1 AND 120),
+ PRIMARY KEY(company_id,asset_id), FOREIGN KEY(company_id,asset_id) REFERENCES assets(company_id,id)
+);
+CREATE TABLE IF NOT EXISTS work_history (
+ company_id TEXT NOT NULL, id TEXT NOT NULL, customer_id TEXT NOT NULL, asset_id TEXT,
+ kind TEXT NOT NULL CHECK(kind IN ('installation','service','repair','inspection','other')),
+ completed_on TEXT NOT NULL, summary TEXT NOT NULL,
+ PRIMARY KEY(company_id,id), FOREIGN KEY(company_id,customer_id) REFERENCES customers(company_id,id),
+ FOREIGN KEY(company_id,asset_id) REFERENCES assets(company_id,id)
+);
+CREATE INDEX IF NOT EXISTS history_by_customer ON work_history(company_id,customer_id,completed_on);
+CREATE TABLE IF NOT EXISTS customer_access (
+ token_hash TEXT PRIMARY KEY, company_id TEXT NOT NULL, customer_id TEXT NOT NULL,
+ expires_at INTEGER NOT NULL, revoked INTEGER NOT NULL DEFAULT 0 CHECK(revoked IN (0,1)),
+ FOREIGN KEY(company_id,customer_id) REFERENCES customers(company_id,id)
+);

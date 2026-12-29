@@ -2,11 +2,15 @@
 // Staging domain service only. actor must come from validated server authentication,
 // never from a body, query parameter, localStorage, or a browser-supplied role.
 const {DatabaseSync}=require('node:sqlite');
-const {randomUUID}=require('node:crypto');
+const {randomUUID,randomBytes,createHash}=require('node:crypto');
 const fs=require('node:fs'),path=require('node:path');
 const money=x=>{if(!Number.isSafeInteger(x)||x<0||x>100000000000)throw Error('Invalid cents');return x;};
 const text=(value,max=160)=>{if(typeof value!=='string'||!value.trim()||value.length>max)throw Error('Invalid text');return value.trim();};
 const date=value=>{if(value==null||value==='')return null;if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)||Number.isNaN(Date.parse(value))||new Date(value).toISOString().slice(0,10)!==value)throw Error('Invalid date');return value;};
+// Calendar-month arithmetic: 31 Jan + 1 month ends on the last day of February.
+const addMonths=(day,months)=>{const [y,m,d]=day.split('-').map(Number);const end=new Date(Date.UTC(y,m-1+months+1,0)).getUTCDate();return new Date(Date.UTC(y,m-1+months,Math.min(d,end))).toISOString().slice(0,10);};
+const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Johannesburg',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const hash=token=>createHash('sha256').update(token).digest('hex');
 function createStore(filename=':memory:'){
  const db=new DatabaseSync(filename);db.exec(fs.readFileSync(path.join(__dirname,'schema.sql'),'utf8'));
  const query=(sql,...args)=>db.prepare(sql).all(...args);
@@ -20,6 +24,20 @@ function createStore(filename=':memory:'){
  };
  const staff=['owner','manager','technician'], managers=['owner','manager'];
  const tenant=slug=>{const c=one('SELECT id, name, slug, brand_colour, currency FROM companies WHERE slug=?',slug);if(!c)throw Error('Company unavailable');return c;};
+ function dashboard(company,customerId,asOf){
+  if(!date(asOf))throw Error('Date required');
+  const c=one('SELECT name FROM customers WHERE company_id=? AND id=?',company,customerId);if(!c)throw Error('Customer unavailable');
+  const brand=one('SELECT name,brand_colour AS colour FROM companies WHERE id=?',company);
+  const history=query('SELECT kind,completed_on,summary,asset_id FROM work_history WHERE company_id=? AND customer_id=? AND completed_on<=? ORDER BY completed_on DESC,id',company,customerId,asOf);
+  const assets=query('SELECT a.id,a.name,a.serial,a.installed_on,a.next_service,p.interval_months FROM assets a LEFT JOIN service_plans p ON p.company_id=a.company_id AND p.asset_id=a.id WHERE a.company_id=? AND a.customer_id=? ORDER BY a.name',company,customerId).map(a=>{
+   const last=history.find(h=>h.asset_id===a.id&&h.kind==='service')?.completed_on||null;
+   const first=a.installed_on&&a.interval_months?addMonths(a.installed_on,a.interval_months):null;
+   const next=a.interval_months?(last?addMonths(last,a.interval_months):first):a.next_service;
+   return {...a,last_service:last,first_service:first,next_service:next,status:!next?'not_configured':next<asOf?'overdue':next===asOf?'due_today':'upcoming'};
+  });
+  const next=assets.filter(a=>a.next_service).map(a=>a.next_service).sort()[0]||null;
+  return {brand,customer:c.name,as_of:asOf,next_service:next,assets,history:history.map(h=>({kind:h.kind,completed_on:h.completed_on,summary:h.summary,asset:assets.find(a=>a.id===h.asset_id)?.name||null}))};
+ }
  const api={
   // Provisioning is internal only. No public signup or billing in this pilot.
   provision({id,slug,name,ownerId,colour='#176eaa',currency='ZAR'}){
@@ -33,8 +51,39 @@ function createStore(filename=':memory:'){
    requireRole(actor,company,managers);let id=randomUUID();
    write('INSERT INTO assets VALUES(?,?,?,?,?,?,?)',company,id,customerId,text(name),serial==null?null:text(serial),date(installedOn),date(nextService));return id;
   },
-  serviceDue(actor,company,through){requireRole(actor,company,staff);if(!date(through))throw Error('Date required');
-   return query('SELECT a.id,a.name,a.serial,a.next_service,c.name AS customer FROM assets a JOIN customers c ON c.company_id=a.company_id AND c.id=a.customer_id WHERE a.company_id=? AND a.next_service<=? ORDER BY a.next_service,a.id',company,through);},
+  setServicePlan(actor,company,assetId,months){
+   requireRole(actor,company,managers);if(!Number.isInteger(months)||months<1||months>120)throw Error('Invalid interval');
+   write('INSERT INTO service_plans VALUES(?,?,?) ON CONFLICT(company_id,asset_id) DO UPDATE SET interval_months=excluded.interval_months',company,assetId,months);
+  },
+  recordWork(actor,company,{customerId,assetId=null,kind,completedOn,summary}){
+   requireRole(actor,company,staff);completedOn=date(completedOn);
+   if(!completedOn||completedOn>today())throw Error('Completed date required, not in future');
+   if(!['installation','service','repair','inspection','other'].includes(kind))throw Error('Invalid work type');
+   if(kind==='service'&&!assetId)throw Error('Select serviced asset');
+   if(assetId){const a=one('SELECT customer_id,installed_on FROM assets WHERE company_id=? AND id=?',company,assetId);if(!a||a.customer_id!==customerId||(a.installed_on&&completedOn<a.installed_on))throw Error('Asset unavailable or invalid date');}
+   const id=randomUUID();write('INSERT INTO work_history VALUES(?,?,?,?,?,?,?)',company,id,customerId,assetId,kind,completedOn,text(summary,500));return id;
+  },
+  customerDashboard(actor,company,customerId,asOf=today()){
+   requireRole(actor,company,staff);return dashboard(company,customerId,asOf);
+  },
+  issueCustomerAccess(actor,company,customerId,ttlHours=24){
+   requireRole(actor,company,managers);if(!Number.isInteger(ttlHours)||ttlHours<1||ttlHours>720)throw Error('Invalid access duration');
+   const token=randomBytes(32).toString('hex');
+   write('INSERT INTO customer_access(token_hash,company_id,customer_id,expires_at) VALUES(?,?,?,?)',hash(token),company,customerId,Date.now()+ttlHours*3600000);return token;
+  },
+  revokeCustomerAccess(actor,company,token){
+   requireRole(actor,company,managers);write('UPDATE customer_access SET revoked=1 WHERE company_id=? AND token_hash=?',company,hash(token));
+  },
+  customerPortal(token){
+   if(typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token))throw Error('Access denied');
+   const access=one('SELECT company_id,customer_id FROM customer_access WHERE token_hash=? AND revoked=0 AND expires_at>?',hash(token),Date.now());
+   if(!access)throw Error('Access denied');
+   return dashboard(access.company_id,access.customer_id,today());
+  },
+  serviceDue(actor,company,through){
+   requireRole(actor,company,staff);if(!date(through))throw Error('Date required');
+   return query('SELECT id,name FROM customers WHERE company_id=?',company).flatMap(c=>dashboard(company,c.id,today()).assets.filter(a=>a.next_service&&a.next_service<=through).map(a=>({...a,customer:c.name}))).sort((a,b)=>a.next_service.localeCompare(b.next_service));
+  },
   addJob(actor,company,{customerId,title,revenueCents}){requireRole(actor,company,managers);let id=randomUUID(),c=one('SELECT currency FROM companies WHERE id=?',company);write('INSERT INTO jobs VALUES(?,?,?,?,?,?)',company,id,customerId,text(title),money(revenueCents),c.currency);return id;},
   addCost(actor,company,{jobId,category,amountCents}){requireRole(actor,company,managers);write('INSERT INTO job_costs VALUES(?,?,?,?,?)',company,jobId,randomUUID(),category,money(amountCents));},
   jobMargin(actor,company,jobId){requireRole(actor,company,managers);let j=one('SELECT revenue_cents,currency FROM jobs WHERE company_id=? AND id=?',company,jobId);if(!j)throw Error('Job unavailable');let cost=one('SELECT COALESCE(SUM(amount_cents),0) AS total FROM job_costs WHERE company_id=? AND job_id=?',company,jobId).total;return {currency:j.currency,revenueCents:j.revenue_cents,costCents:cost,profitCents:j.revenue_cents-cost,marginPercent:j.revenue_cents?100*(j.revenue_cents-cost)/j.revenue_cents:null};},

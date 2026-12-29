@@ -37,3 +37,26 @@
 
 ## Local functional quote page
 Run `node commercial-pilot/server.cjs` from the Flagship repository. Visit `http://127.0.0.1:8791/quote/alpha` or `/quote/beta` to see distinct fictional company branding and service prices, then submit a fictional quote request. The backend recalculates prices and writes only to the in-memory demo store. Stop the process to reset. Run `node --test commercial-pilot/*.test.cjs` for domain and HTTP integration tests. Public deployment requires authentication for office use, real tenant RLS, rate limit/abuse controls, durable idempotency, monitoring and verified catalogue/price data; the localhost demo is not a production service.
+
+## Customer lifecycle dashboard
+Run `node commercial-pilot/server.cjs` on loopback and open one of the two
+customer URLs printed in the console. All data is synthetic. The dashboard
+shows completed work, installation date, serial, first and next service per
+asset, and earliest due date across the customer's equipment.
+
+Managers configure each asset's interval (1–120 calendar months); no
+default interval is inferred from equipment type. The first due date is
+installation date + interval; later due dates use the most recent completed
+service, never an inspection or repair. Month-end dates are clamped. Without
+a plan the existing explicit next-service date (if any) is preserved.
+Unconfigured dates are clearly labelled. Due dates are not bookings.
+
+Access tokens are random, hashed in SQLite, customer- and company-scoped,
+expiring and revocable. The browser sends the token in the Authorization
+header, not in query strings; the API returns no business costs, contacts or
+internal notes. Completed work summaries must be approved for customer
+visibility before any production integration. This is a local pilot, not
+production authentication, automatic email/WhatsApp, customer onboarding,
+or live data migration. Future release requires identity verification,
+rate limits, staff approval, audit logs, stable customer/asset ID mapping,
+and an end-to-end browser acceptance test.
