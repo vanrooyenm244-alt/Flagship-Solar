@@ -1,7 +1,8 @@
 {
-  "version": "flagship-ops-v199-customer-history",
+  "version": "flagship-ops-v200-service-centre",
   "date": "2026-12-29",
   "changes": [
+    "Service Centre: central customer/site directory, confirmed equipment plans, automatic due-date reminder list and customer booking-request links. No unverified messages are automatically sent.",
     "Read-only customer/site service history from accessible central Job Cards. Dates, card references, work types and statuses are shown; asset-specific service schedules require verified migration.",
     "Flagship home has a read-only refresh for actual central inspection, quote, proposal and Job Card counts, with recent cards. Invoices and active job totals are not inferred from drafts.",
     "Timesheet approvals no longer block other entries while saving. Each review is confirmed by the server, and records refresh once after the queue finishes.",

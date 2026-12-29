@@ -2,6 +2,7 @@
 function doGet(e){
  var p=e&&e.parameter||{},body={user:p.user,pass:p.pass,action:p.action,company:p.company,id:p.id,from:p.from,to:p.to,bookingId:p.bookingId,jobNo:p.jobNo,kind:p.kind};
  try{
+  if(p.action==='servicePortal'){try{return scHtml_(p.token,'');}catch(ignore){return HtmlService.createHtmlOutput('<p>This service link is unavailable. Contact the office.</p>');}}
   if(p.action==='quoteReview')return qaReview_(p.company,p.token);
   if(p.action==='quoteAcceptanceVersion')return out_({ok:true,version:QA_VERSION_});
   workCalendarPermissions_();
@@ -27,6 +28,7 @@ function doGet(e){
 }
 function doPost(e){
  var form=e&&e.parameter||{};
+ if(form.action==='serviceBook'){try{var booking=scRequest_(form.token,form.assetId,form.day);return scHtml_(form.token,'Service request received. Reference: '+booking.reference+'. The office will confirm availability.');}catch(ignore){return HtmlService.createHtmlOutput('<p>Unable to receive the request. Check your access link and preferred date, or contact the office.</p>');}}
  if(form.action==='proposalLegacyConfirm'){
   if(form.confirmed!=='yes'||!String(form.name||'').trim())return HtmlService.createHtmlOutput('<p>Confirmation and your name are required.</p>');
   var legacy=qaLock_(function(){return proposalAccept_(form.token||'',form.name);});
@@ -34,6 +36,16 @@ function doPost(e){
  }
  var body={};try{body=JSON.parse(e&&e.postData&&e.postData.contents||'{}');}catch(ignore){return attendanceLegacyPost_(e);}
  try{
+  if(body.action==='serviceCentreVersion')return out_({ok:true,version:SC_VERSION_});
+  if(body.action==='serviceCentreDashboard')return out_(scDashboard_(body));
+  if(body.action==='serviceCentreAssetSave')return out_(scAssetSave_(body));
+  if(body.action==='serviceCentreRevoke')return out_(scRevoke_(body));
+  if(body.action==='serviceCentreEnableReminders')return out_(scEnableReminders_(body));
+  if(body.action==='serviceCentreReminderHandled')return out_(scReminderHandled_(body));
+  if(body.action==='serviceCentreLink')return out_(scLink_(body));
+  if(body.action==='serviceCentreSchedule')return out_(scSchedule_(body));
+  if(body.action==='serviceCentreTechnicians')return out_(scTechnicians_(body));
+  if(body.action==='serviceCentreRequestClose')return out_(scRequestClose_(body));
   // POST userAccess must see the same catalogue as GET and scheduling.
   if(body.action==='userAccess'){workCalendarPermissions_();return permissionGet_(body,body);}
   if(body.action==='hiRead')return hiReadPost_(body);
