@@ -80,10 +80,10 @@ jobs:
           test -n "$DEPLOYMENT_ID" || { echo "::error::Set APPS_SCRIPT_DEPLOYMENT_ID in repository secrets"; exit 1; }
           test -n "$CLASP_CREDENTIALS" || { echo "::error::Set APPS_SCRIPT_CLASP_CREDENTIALS in repository secrets"; exit 1; }
 
-      - name: Checkout exact validated source
+      - name: Checkout latest main (never publish a superseded workflow SHA)
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          ref: refs/heads/main
           persist-credentials: false
           fetch-depth: 0
 
@@ -94,6 +94,9 @@ jobs:
 
       - name: Revalidate exact backend and app source before any production deployment
         run: node --test tests/*.test.cjs
+
+      - name: Record validated source revision
+        run: echo "VALIDATED_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
       - name: Install clasp
         run: npm install --global @google/clasp
@@ -155,6 +158,13 @@ jobs:
           clasp versions > /dev/null
           echo "Version read succeeded. Write authorization is checked separately."
 
+      - name: Confirm validated source is still main
+        shell: bash
+        run: |
+          set -euo pipefail
+          latest=$(git ls-remote origin refs/heads/main | cut -f1)
+          test "$latest" = "$VALIDATED_SHA" || { echo "::error::Main advanced while validating; newer run must publish instead."; exit 1; }
+
       - name: Push source to Apps Script
         working-directory: ${{ env.STAGING_DIR }}
         shell: bash
@@ -167,7 +177,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          clasp deploy --deploymentId "$DEPLOYMENT_ID" --description "GitHub ${GITHUB_SHA:0:10}"
+          clasp deploy --deploymentId "$DEPLOYMENT_ID" --description "GitHub ${VALIDATED_SHA:0:10}"
 
       - name: Delete local OAuth credentials
         if: always()
