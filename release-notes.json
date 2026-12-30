@@ -1,7 +1,8 @@
 {
-  "version": "flagship-ops-v205-customer-journey",
+  "version": "flagship-ops-v206-platform-controls",
   "date": "2026-12-30",
   "changes": [
+    "Platform Owner administration: independently staged company Xero connections, protected shared R&D fallback and audited user-permissions preview. Internal accounting remains planned.",
     "Public customer landing page with quote and service requests, secure accepted-quote installation date requests and manual readiness confirmation. No payment processor.",
     "Calendar controls remain visible with collapsible online requests and a pending count. Restored Week and Day views with date navigation.",
     "Public online service request form, private Calendar inbox, preferred and alternate dates, manual capacity review, technician overlap checks, WhatsApp contact and isolated QA testing.",

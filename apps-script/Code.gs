@@ -1150,7 +1150,7 @@ var XERO_CONN_='https://api.xero.com/connections';
 var XERO_AUTH_='https://login.xero.com/identity/connect/authorize';
 var XERO_SCOPES_='openid profile email accounting.contacts accounting.invoices accounting.settings.read offline_access';
 
-function xeroProps_(){ return PropertiesService.getScriptProperties(); }
+function xeroProps_(){ return typeof pcScopedProperties_==="function"?pcScopedProperties_():PropertiesService.getScriptProperties(); }
 function xeroCfg_(){
   var p=xeroProps_();
   return {clientId:p.getProperty('XERO_CLIENT_ID')||'',clientSecret:p.getProperty('XERO_CLIENT_SECRET')||'',

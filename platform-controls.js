@@ -1,0 +1,34 @@
+(function(){
+'use strict';
+const fs=!!document.getElementById('screenSettings'),company=fs?'Flagship Solar':'Hi Service',host=document.getElementById(fs?'screenSettings':'settings'),B=()=>window.AttendanceBridge;
+if(!host||document.getElementById('platformAdministration'))return;
+const node=(tag,text,parent,attrs={})=>{const e=document.createElement(tag);if(text)e.textContent=text;Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));parent?.append(e);return e;};
+const card=node('section','',null,{id:'platformAdministration',class:fs?'sheet':'card'});host.prepend(card);
+node('h3','Platform Administration',card);node('p','Independent accounting connections and audited user support. The shared R&D connection stays unchanged until a verified separate organisation is explicitly activated.',card);
+const open=node('button','Open Platform Administration',card,{type:'button',class:'btn ghost'}),status=node('p','',card,{role:'status'}),panel=node('div','',card);panel.hidden=true;
+let currentSession,epoch=0,busy=false,loaded=null;
+const call=async(action,extra={})=>{let session=B()?.sessionKey();const r=await B().request({action,company,...extra});if(session!==B()?.sessionKey())throw Error('Session changed.');if(!r||r.ok===false)throw Error(r?.error||'Invalid response');return r;};
+const run=async(fn)=>{if(busy)return;busy=true;const id=epoch;status.textContent='Working…';try{await fn();if(id===epoch)status.textContent='Ready.';}catch(e){if(id===epoch)status.textContent=String(e.message||e);}finally{busy=false;}};
+const button=(text,parent,fn)=>{const b=node('button',text,parent,{type:'button',class:'btn ghost'});b.addEventListener('click',()=>run(fn));return b;};
+const field=(label,parent,type='text')=>{const wrapper=node('label','',parent,{style:'display:block;margin:8px 0'});node('span',label,wrapper,{style:'display:block'});return node('input','',wrapper,{type,autocomplete:type==='password'?'new-password':'off',style:'width:100%'});};
+function render(r){
+ loaded=r;panel.replaceChildren();panel.hidden=false;
+ node('h4','Accounting Integration — '+company,panel);
+ node('p','Active: '+r.active.mode+' · '+(r.active.connected?r.active.tenantName||'Connected':'Not connected'),panel,{id:'platformAccountingActive'});
+ node('p','Internal Accounting: planned, not available for production posting.',panel);
+ const create=node('details','',panel);node('summary','Add independent Xero connection',create);
+ node('p','Use a separate Xero OAuth app. No change to the active organisation occurs while creating or authorising a candidate.',create);
+ node('p','OAuth redirect URI: '+r.redirectUri,create);
+ const id=field('New OAuth Client ID',create),secret=field('New OAuth Client Secret',create,'password'),sales=field('Sales account code',create),tax=field('Tax type',create);tax.value='OUTPUT3';
+ button('Save independent candidate',create,async()=>{try{await call('platformCandidate',{clientId:id.value.trim(),clientSecret:secret.value,salesAccount:sales.value,taxType:tax.value});}finally{secret.value='';}render(await call('platformStatus'));});
+ if(r.candidate){node('p','Candidate: '+(r.candidate.connected?'Authorised; select organisation before activation':'Not authorised'),panel);if(r.candidate.id!==r.active.id)button('Authorise candidate with Xero',panel,async()=>{let x=await call('platformConnect');if(!/^https:\/\/login\.xero\.com\//.test(x.authUrl))throw Error('Unexpected OAuth destination');location.assign(x.authUrl);});
+ if(r.candidate.id!==r.active.id&&r.candidate.connected&&r.candidate.choices.length){const label=node('label','Select exact organisation ',panel),select=node('select','',label);node('option','Choose organisation',select,{value:''});for(const org of r.candidate.choices)node('option',org.name,select,{value:org.id});const confirm=field('Type exact organisation name to confirm',panel);button('Activate independent organisation',panel,async()=>{if(!select.value)throw Error('Select organisation');if(!window.confirm('Change only '+company+' to '+confirm.value+'? New documents will use the new organisation.'))return;await call('platformActivate',{id:r.candidate.id,organisationId:select.value,confirmName:confirm.value,confirm:true});render(await call('platformStatus'));});}}
+ node('h4','Super Admin — user support',panel);node('p','View a user’s effective module permissions and adjust the approved permissions. This is an isolated support preview, not a full account sign-in. Your identity remains in the audit log.',panel);
+ const users=node('div','',panel);button('Load active users',users,async()=>{const r=await call('platformUsers');users.replaceChildren();const label=node('label','User ',users),sel=node('select','',label);node('option','Choose user',sel,{value:''});r.users.forEach(u=>node('option',u.name+' ('+u.username+') · '+u.role,sel,{value:u.username}));const reason=field('Support reason',users),view=node('div','',users);button('View as user',users,async()=>{if(!sel.value||!reason.value.trim())throw Error('Select a user and enter a reason');const target=sel.value,why=reason.value.trim(),data=await call('platformSupportView',{target,reason:why});view.replaceChildren();node('h4','Viewing '+data.target.name+' · '+data.target.role,view);node('p','Support mode · '+data.company+' · actual actor remains '+loaded.user,view);const old=data.permissions.slice(),checks=[];for(const item of data.catalog){const l=node('label','',view,{style:'display:block;padding:4px'}),cb=node('input','',l,{type:'checkbox'});cb.checked=old.includes(item.key);if(item.key==='users.manage')cb.disabled=true;node('span',' '+item.label,l);checks.push({key:item.key,cb});}button('Save user permissions',view,async()=>{if(sel.value!==target||reason.value.trim()!==why)throw Error('Target or reason changed; reopen preview');if(!window.confirm('Save permissions for '+data.target.name+' in '+company+'?'))return;await call('platformSupportSave',{target,reason:why,permissions:checks.filter(x=>x.cb.checked).map(x=>x.key),previous:old,confirm:true});view.replaceChildren(node('p','Saved. Reopen preview to verify.'));});button('Exit support preview',view,async()=>view.replaceChildren());});});
+ button('Close Platform Administration',panel,async()=>{panel.hidden=true;panel.replaceChildren();loaded=null;});
+}
+open.onclick=()=>run(async()=>render(await call('platformStatus')));
+function visibility(){const session=B()?.sessionKey();if(session!==currentSession){currentSession=session;epoch++;panel.replaceChildren();panel.hidden=true;loaded=null;status.textContent='';}card.hidden=B()?.role?.()!=='Admin';}
+visibility();setInterval(visibility,600);
+const oldIds=fs?['xeroClientId','xeroClientSecret','xeroSalesAccount','xeroSave','xeroConnect']:['hiSettingsXeroConnect'];oldIds.forEach(id=>{const e=document.getElementById(id);if(e){e.disabled=true;e.title='Use Platform Administration for independent connections';if(e.tagName==='BUTTON')e.hidden=true;}});
+})();

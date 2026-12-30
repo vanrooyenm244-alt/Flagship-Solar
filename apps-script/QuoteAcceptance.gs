@@ -36,6 +36,9 @@ function qaNormalize_(body){
  if(!out.client||!out.title||JSON.stringify(out).length>18000)throw Error('Customer, title and quote details are required (within storage limits).');return out;
 }
 function qaXero_(r,path,method,payload,key){
+ if(typeof pcOriginal_==="function")return pcOriginal_(r,function(){return qaXeroOriginal_(r,path,method,payload,key);});return qaXeroOriginal_(r,path,method,payload,key);
+}
+function qaXeroOriginal_(r,path,method,payload,key){
  var tenant=xeroProps_().getProperty('XERO_TENANT_ID');if(!tenant||tenant!==r.tenant)throw Error('The original Xero organisation is not connected. Contact the office.');
  return xeroRaw_(XERO_API_+path,xeroAccess_(),method,payload,tenant,key);
 }
@@ -58,7 +61,7 @@ function qaIssue_(body){
   if(all.some(function(x){return x.r.key!==key&&['ACCEPTED','ACCEPTANCE_PENDING'].indexOf(x.r.state)>=0;}))throw Error('An earlier version was already accepted. Do not replace it; contact the office.');
   if(all.some(function(x){return x.r.key!==key&&x.r.state==='CREATING';}))throw Error('An earlier version is awaiting Xero confirmation. Reopen and resolve that version before revising.');
   var tenant=xeroProps_().getProperty('XERO_TENANT_ID');if(!tenant)throw Error('Connect the Xero organisation first.');
-  if(!rec){rec={r:{key:key,source:source,tokenHash:qaHash_(qaToken_(key)),company:c,owner:String(u.username).toLowerCase(),details:d,tenant:tenant,state:'CREATING',createdAt:new Date().toISOString(),quoteID:d.existingQuoteID||'',quoteNumber:(qaCode_(c).toUpperCase()+'-APP-'+key.slice(0,20))}};qaWrite_(sh,rec);}
+  if(!rec){rec={r:{key:key,source:source,tokenHash:qaHash_(qaToken_(key)),company:c,owner:String(u.username).toLowerCase(),details:d,tenant:tenant,connectionId:typeof pcConnectionId_==="function"?pcConnectionId_(c):"",state:'CREATING',createdAt:new Date().toISOString(),quoteID:d.existingQuoteID||'',quoteNumber:(qaCode_(c).toUpperCase()+'-APP-'+key.slice(0,20))}};qaWrite_(sh,rec);}
   var r=rec.r,q;
   // Reconcile any earlier response-loss against a deterministic Xero quote number.
   if(r.quoteID){q=qaXeroGet_(r);if(q.QuoteNumber&&r.quoteNumber!==q.QuoteNumber){r.quoteNumber=q.QuoteNumber;qaWrite_(sh,rec);}}
@@ -67,7 +70,7 @@ function qaIssue_(body){
    if(found.length>1)throw Error('Multiple Xero quotes share this reference. Review in Xero.');
    if(found.length)q=found[0];
    else{
-    var cfg=xeroCfg_(),doc={QuoteNumber:r.quoteNumber,Contact:{ContactID:d.contactID},Date:qaDate_(),ExpiryDate:d.expiry,Reference:d.reference,Title:d.title,Summary:d.scope.slice(0,3000),Terms:d.terms.slice(0,4000),LineAmountTypes:'EXCLUSIVE',Status:'DRAFT',LineItems:d.lines.map(function(l){var x={Description:l.description,Quantity:l.quantity,UnitAmount:l.unitAmount};if(cfg.salesAccount)x.AccountCode=cfg.salesAccount;if(cfg.taxType)x.TaxType=cfg.taxType;return x;})};
+    var cfg=typeof pcOriginal_==="function"?pcOriginal_(r,function(){return xeroCfg_();}):xeroCfg_(),doc={QuoteNumber:r.quoteNumber,Contact:{ContactID:d.contactID},Date:qaDate_(),ExpiryDate:d.expiry,Reference:d.reference,Title:d.title,Summary:d.scope.slice(0,3000),Terms:d.terms.slice(0,4000),LineAmountTypes:'EXCLUSIVE',Status:'DRAFT',LineItems:d.lines.map(function(l){var x={Description:l.description,Quantity:l.quantity,UnitAmount:l.unitAmount};if(cfg.salesAccount)x.AccountCode=cfg.salesAccount;if(cfg.taxType)x.TaxType=cfg.taxType;return x;})};
     // Keep date/payload stable across retries. Do not make a blind new quote after idempotency expires.
     if(r.createAt&&Date.now()-Date.parse(r.createAt)>5*60*1000)throw Error('The previous creation was not confirmed. Check Xero for '+r.quoteNumber+' before proceeding.');
     if(!r.createAt){r.createAt=new Date().toISOString();r.createDoc=doc;qaWrite_(sh,rec);}

@@ -1,5 +1,8 @@
+// Context is per execution; public historical quotations explicitly select their original connection.
+function doGet(e){var p=e&&e.parameter||{};if(typeof pcRouteCompany_!=='function')return platformLegacyGet_(e);if(String(p.state||'').indexOf('pc-')===0)return pcCallback_(p);if(p.code||p.action==='xeroCallback')return HtmlService.createHtmlOutput('<p>Legacy OAuth connection is protected. Start a new independent connection in Settings.</p>');return pcWithCompany_(pcRouteCompany_(p),function(){return platformLegacyGet_(e);});}
+function doPost(e){var b={};try{b=JSON.parse(e&&e.postData&&e.postData.contents||'{}');}catch(ignore){}if(typeof pcRouteCompany_!=='function')return platformLegacyPost_(e);if(/^platform[A-Z]/.test(String(b.action||''))){try{return pcAction_(b);}catch(error){return out_({ok:false,error:String(error.message||error)});}}if(['xeroStart','xeroSetConfig'].includes(b.action))return out_({ok:false,error:'Shared R&D connection is protected. Use Platform Administration → Independent accounting connection.'});return pcWithCompany_(pcRouteCompany_(b),function(){return platformLegacyPost_(e);});}
 /* New attendance routes delegate every unrelated action to the preserved live router. */
-function doGet(e){
+function platformLegacyGet_(e){
  var p=e&&e.parameter||{},body={user:p.user,pass:p.pass,action:p.action,company:p.company,id:p.id,from:p.from,to:p.to,bookingId:p.bookingId,jobNo:p.jobNo,kind:p.kind};
  try{
   if(p.action==='customerRequest'){try{return cjPage_(p.kind,p.company,p.token,p.qa,'',false);}catch(ignore){return HtmlService.createHtmlOutput('<p>Request unavailable. Please contact the office.</p>');}}
@@ -24,11 +27,11 @@ function doGet(e){
   if(p.action==='hiClockStatus')return withTimesheetContext_('Hi Service',function(){return out_(hiClockStatus_(body));});
   if(p.action==='poRecent')return out_(poRecent_(body));
   if(p.action==='hiXeroContacts'){auth_(body);return out_(xeroContacts_(p.q||''));}
-  if(p.action==='hiXeroStatus'){auth_(body);var status=xeroStatus_();status.company='Hi Service';status.mode='shared';return out_(status);}
+  if(p.action==='hiXeroStatus'){auth_(body);var status=xeroStatus_();status.company='Hi Service';status.mode=typeof pcActive_==='function'&&pcActive_('Hi Service')!=='legacy'?'independent':'shared';return out_(status);}
  }catch(error){return out_({ok:false,error:String(error.message||error)});}
  return attendanceLegacyGet_(e);
 }
-function doPost(e){
+function platformLegacyPost_(e){
  var form=e&&e.parameter||{};
  if(form.action==='customerRequestSubmit'){try{var request=cjSubmit_(form);return cjPage_(form.kind,form.company,form.token,form.qa,(request.duplicate?'Request already received. ':'')+'Reference: '+request.reference,true);}catch(error){try{return cjPage_(form.kind,form.company,form.token,form.qa,obPublicError_(error),false);}catch(ignore){return HtmlService.createHtmlOutput('<p>Request not submitted. Open the original link or contact the office.</p>');}}}
  if(form.action==='onlineBookingSubmit'){try{var req=obSubmit_(form);return obPage_(form.company,form.qa,'Reference: '+req.reference,true);}catch(error){try{return obPage_(form.company,form.qa,obPublicError_(error),false);}catch(ignore){return HtmlService.createHtmlOutput('<p>Request not submitted. Open the booking link again or contact the office.</p>');}}}
