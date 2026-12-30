@@ -2,6 +2,7 @@
 function doGet(e){
  var p=e&&e.parameter||{},body={user:p.user,pass:p.pass,action:p.action,company:p.company,id:p.id,from:p.from,to:p.to,bookingId:p.bookingId,jobNo:p.jobNo,kind:p.kind};
  try{
+  if(p.action==='customerRequest'){try{return cjPage_(p.kind,p.company,p.token,p.qa,'',false);}catch(ignore){return HtmlService.createHtmlOutput('<p>Request unavailable. Please contact the office.</p>');}}
   if(p.action==='onlineBooking'){try{return obPage_(p.company,p.qa,'',false);}catch(ignore){return HtmlService.createHtmlOutput('<p>Online booking is unavailable. Please contact the office.</p>');}}
   if(p.action==='servicePortal'){try{return scHtml_(p.token,'');}catch(ignore){return HtmlService.createHtmlOutput('<p>This service link is unavailable. Contact the office.</p>');}}
   if(p.action==='quoteReview')return qaReview_(p.company,p.token);
@@ -29,6 +30,7 @@ function doGet(e){
 }
 function doPost(e){
  var form=e&&e.parameter||{};
+ if(form.action==='customerRequestSubmit'){try{var request=cjSubmit_(form);return cjPage_(form.kind,form.company,form.token,form.qa,(request.duplicate?'Request already received. ':'')+'Reference: '+request.reference,true);}catch(error){try{return cjPage_(form.kind,form.company,form.token,form.qa,obPublicError_(error),false);}catch(ignore){return HtmlService.createHtmlOutput('<p>Request not submitted. Open the original link or contact the office.</p>');}}}
  if(form.action==='onlineBookingSubmit'){try{var req=obSubmit_(form);return obPage_(form.company,form.qa,'Reference: '+req.reference,true);}catch(error){try{return obPage_(form.company,form.qa,obPublicError_(error),false);}catch(ignore){return HtmlService.createHtmlOutput('<p>Request not submitted. Open the booking link again or contact the office.</p>');}}}
  if(form.action==='serviceBook'){try{var booking=scRequest_(form.token,form.assetId,form.day);return scHtml_(form.token,'Service request received. Reference: '+booking.reference+'. The office will confirm availability.');}catch(ignore){return HtmlService.createHtmlOutput('<p>Unable to receive the request. Check your access link and preferred date, or contact the office.</p>');}}
  if(form.action==='proposalLegacyConfirm'){
