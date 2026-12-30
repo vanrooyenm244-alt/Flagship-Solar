@@ -1,7 +1,8 @@
 {
-  "version": "flagship-ops-v202-stock-transfer-diagnostics",
+  "version": "flagship-ops-v203-online-booking",
   "date": "2026-12-30",
   "changes": [
+    "Public online service request form, private Calendar inbox, preferred and alternate dates, manual capacity review, technician overlap checks, WhatsApp contact and isolated QA testing.",
     "Stock transfer between Flagship locations with validation, durable movement references, and shared administrator diagnostics.",
     "Isolated service centre QA mode and equipment registration without fabricated service dates. QA requests never create live calendar entries.",
     "Service Centre: central customer/site directory, confirmed equipment plans, automatic due-date reminder list and customer booking-request links. No unverified messages are automatically sent.",

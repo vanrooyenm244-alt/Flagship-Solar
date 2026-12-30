@@ -2,6 +2,7 @@
 function doGet(e){
  var p=e&&e.parameter||{},body={user:p.user,pass:p.pass,action:p.action,company:p.company,id:p.id,from:p.from,to:p.to,bookingId:p.bookingId,jobNo:p.jobNo,kind:p.kind};
  try{
+  if(p.action==='onlineBooking'){try{return obPage_(p.company,p.qa,'',false);}catch(ignore){return HtmlService.createHtmlOutput('<p>Online booking is unavailable. Please contact the office.</p>');}}
   if(p.action==='servicePortal'){try{return scHtml_(p.token,'');}catch(ignore){return HtmlService.createHtmlOutput('<p>This service link is unavailable. Contact the office.</p>');}}
   if(p.action==='quoteReview')return qaReview_(p.company,p.token);
   if(p.action==='quoteAcceptanceVersion')return out_({ok:true,version:QA_VERSION_});
@@ -28,6 +29,7 @@ function doGet(e){
 }
 function doPost(e){
  var form=e&&e.parameter||{};
+ if(form.action==='onlineBookingSubmit'){try{var req=obSubmit_(form);return obPage_(form.company,form.qa,'Reference: '+req.reference,true);}catch(error){try{return obPage_(form.company,form.qa,obPublicError_(error),false);}catch(ignore){return HtmlService.createHtmlOutput('<p>Request not submitted. Open the booking link again or contact the office.</p>');}}}
  if(form.action==='serviceBook'){try{var booking=scRequest_(form.token,form.assetId,form.day);return scHtml_(form.token,'Service request received. Reference: '+booking.reference+'. The office will confirm availability.');}catch(ignore){return HtmlService.createHtmlOutput('<p>Unable to receive the request. Check your access link and preferred date, or contact the office.</p>');}}
  if(form.action==='proposalLegacyConfirm'){
   if(form.confirmed!=='yes'||!String(form.name||'').trim())return HtmlService.createHtmlOutput('<p>Confirmation and your name are required.</p>');
@@ -36,6 +38,11 @@ function doPost(e){
  }
  var body={};try{body=JSON.parse(e&&e.postData&&e.postData.contents||'{}');}catch(ignore){return attendanceLegacyPost_(e);}
  try{
+  if(body.action==='onlineBookingLink')return out_(obLink_(body));
+  if(body.action==='onlineBookingInbox')return out_(obInbox_(body));
+  if(body.action==='onlineBookingDay')return out_(obDay_(body));
+  if(body.action==='onlineBookingClose')return out_(obClose_(body));
+  if(body.action==='onlineBookingSchedule')return out_(obSchedule_(body));
   if(body.action==='serviceCentreVersion')return out_({ok:true,version:SC_VERSION_});
   if(body.action==='serviceCentreDashboard')return out_(scDashboard_(body));
   if(body.action==='serviceCentreAssetSave')return out_(scAssetSave_(body));
