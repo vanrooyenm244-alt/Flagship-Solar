@@ -116,6 +116,7 @@ function workCalendarSave_(body){
   var input=quoteJobBindBooking_(body.event||{},company);
   var event=workCalendarEvent_(input,company),lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
+    if(typeof capBlocks_==='function'&&typeof obOverlaps_==='function'){var capacityBook=scBook_(false),blocks=capBlocks_(capacityBook,'Flagship Solar',event.date,event.endDate).concat(capBlocks_(capacityBook,'Hi Service',event.date,event.endDate));if(blocks.some(function(b){return obOverlaps_(b,event.date,event.allDay?'00:00':event.startTime,event.allDay?'24:00':event.endTime,event.assignedUsernames,event.id,event.endDate);}))throw Error('Selected technician has an active capacity reservation; release or adjust it before scheduling.');}
     var book=flagshipCalendarSpreadsheet_(),sh=workCalendarScheduledSheet_(book);
     // Validate both destination schemas before committing an event to Google.
     var ns=workCalendarNotificationSheet_(book);

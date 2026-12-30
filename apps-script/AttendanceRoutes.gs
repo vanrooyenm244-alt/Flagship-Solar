@@ -43,6 +43,13 @@ function platformLegacyPost_(e){
  }
  var body={};try{body=JSON.parse(e&&e.postData&&e.postData.contents||'{}');}catch(ignore){return attendanceLegacyPost_(e);}
  try{
+  if(body.action==='operationsReview')return out_(orBoard_(body));
+  if(body.action==='operationsFollowup')return out_(orFollowup_(body));
+  if(body.action==='operationsJobEconomics')return out_(orSaveCost_(body));
+  if(body.action==='capacityBoard')return out_(capBoard_(body));
+  if(body.action==='capacitySaveBlock')return out_(capSaveBlock_(body));
+  if(body.action==='capacityRelease')return out_(capRelease_(body));
+  if(body.action==='capacitySaveShift')return out_(capSaveShift_(body));
   if(body.action==='onlineBookingLink')return out_(obLink_(body));
   if(body.action==='onlineBookingInbox')return out_(obInbox_(body));
   if(body.action==='onlineBookingDay')return out_(obDay_(body));
@@ -50,6 +57,8 @@ function platformLegacyPost_(e){
   if(body.action==='onlineBookingSchedule')return out_(obSchedule_(body));
   if(body.action==='serviceCentreVersion')return out_({ok:true,version:SC_VERSION_});
   if(body.action==='serviceCentreDashboard')return out_(scDashboard_(body));
+  if(body.action==='serviceCentreAssetImportPreview')return out_(scAssetImport_(body,false));
+  if(body.action==='serviceCentreAssetImport')return out_(scAssetImport_(body,true));
   if(body.action==='serviceCentreAssetSave')return out_(scAssetSave_(body));
   if(body.action==='serviceCentreRevoke')return out_(scRevoke_(body));
   if(body.action==='serviceCentreEnableReminders')return out_(scEnableReminders_(body));

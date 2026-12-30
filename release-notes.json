@@ -1,7 +1,8 @@
 {
-  "version": "flagship-ops-v206-platform-controls",
+  "version": "flagship-ops-v207-capacity-reconciliation",
   "date": "2026-12-30",
   "changes": [
+    "Team capacity with configured shifts, multi-day scheduling, manual overrun/unplanned work reservations, safe equipment serial import and follow-up / verified job economics registers. No changes to R&D accounting connection.",
     "Platform Owner administration: independently staged company Xero connections, protected shared R&D fallback and audited user-permissions preview. Internal accounting remains planned.",
     "Public customer landing page with quote and service requests, secure accepted-quote installation date requests and manual readiness confirmation. No payment processor.",
     "Calendar controls remain visible with collapsible online requests and a pending count. Restored Week and Day views with date navigation.",
