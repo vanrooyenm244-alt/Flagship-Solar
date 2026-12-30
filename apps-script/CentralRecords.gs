@@ -117,6 +117,7 @@ function crHealth_(body){
  ['Flagship central drafts & photos',function(){var b=crBook_(true);crInit_(b);var fixture={data:'APP HEALTH ONLY '+new Array(100001).join('x')+'☀️'};var ref=crAppend_(b,fixture);if(crRead_(b,ref).data!==fixture.data)throw Error('Large payload readback mismatch');var chunks=crChunks_(b);if(chunks.getLastRow()===ref.start+ref.count-1)chunks.deleteRows(ref.start,ref.count);return b;},['Records','Payloads']],
  ['Hi Service quotes',function(){var b=hiQuoteBook_(u,true);hiQuoteInit_(b);return b;},['Price List','Quote Drafts']]
  ];
+ if(body.checkIndex!==undefined){var i=Number(body.checkIndex);if(!Number.isInteger(i)||i<0||i>=checks.length)throw Error('Invalid diagnostic check');checks=[checks[i]];}
  checks.forEach(function(c){try{var b=c[1]();c[2].forEach(function(n){if(!b.getSheetByName(n))throw Error('Missing tab '+n);});
  var sh=b.getSheetByName('_App Health')||b.insertSheet('_App Health'),nonce=Utilities.getUuid();
  // The reserved diagnostic tab holds only a single non-business test row.

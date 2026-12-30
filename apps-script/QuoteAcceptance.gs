@@ -126,8 +126,8 @@ function qaReview_(company,token){
 function qaInbox_(body){var c=qaCompany_(body.company);auth_(body,'Admin');return qaLock_(function(){var sh=qaBook_(c,false),rows=[];if(sh){['ACCEPTED','ACCEPTANCE_PENDING'].forEach(function(state){qaFind_(sh,4,state).slice(-25).forEach(function(rec){var r=rec.r;rows.push({quoteNumber:r.quoteNumber,client:r.details.client,total:r.details.total,status:r.state,acceptedAt:r.acceptedAt||r.xeroConfirmedAt||'',owner:r.owner});});});}rows.sort(function(a,b){return String(b.acceptedAt).localeCompare(String(a.acceptedAt));});return {ok:true,quotes:rows.slice(0,50)};});}
 
 function qaHealth_(body){
- auth_(body,'Admin');return qaLock_(function(){var results=['Flagship Solar','Hi Service'].map(function(c){
+ auth_(body,'Admin');return qaLock_(function(){var results=['Flagship Solar','Hi Service'].map(function(c){try{
  var sh=qaBook_(c,true),book=SpreadsheetApp.openById(qaProps_().getProperty('QA_BOOK_'+qaCode_(c).toUpperCase())),h=book.getSheetByName('Health')||book.insertSheet('Health'),nonce=Utilities.getUuid(),cell=h.getRange('A1:B1');
  cell.setValues([[nonce,qaSign_(nonce)]]);SpreadsheetApp.flush();var row=cell.getValues()[0],ok=row[0]===nonce&&row[1]===qaSign_(nonce);cell.clearContent();return {company:c,ok:ok,name:book.getName()};
- });var x=xeroStatus_();return {ok:results.every(function(r){return r.ok;}),version:QA_VERSION_,registers:results,xeroConnected:!!x.connected,tenantName:x.tenantName||''};});
+ }catch(e){return {company:c,ok:false,error:String(e.message||e)};} });var x={};try{x=xeroStatus_();}catch(e){x={error:String(e.message||e)};}return {ok:true,allPassed:results.every(function(r){return r.ok;}),version:QA_VERSION_,registers:results,xeroConnected:!!x.connected,tenantName:x.tenantName||'',xeroError:x.error||''};});
 }

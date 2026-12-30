@@ -1,7 +1,8 @@
 {
-  "version": "flagship-ops-v201-service-centre-qa",
-  "date": "2026-12-29",
+  "version": "flagship-ops-v202-stock-transfer-diagnostics",
+  "date": "2026-12-30",
   "changes": [
+    "Stock transfer between Flagship locations with validation, durable movement references, and shared administrator diagnostics.",
     "Isolated service centre QA mode and equipment registration without fabricated service dates. QA requests never create live calendar entries.",
     "Service Centre: central customer/site directory, confirmed equipment plans, automatic due-date reminder list and customer booking-request links. No unverified messages are automatically sent.",
     "Read-only customer/site service history from accessible central Job Cards. Dates, card references, work types and statuses are shown; asset-specific service schedules require verified migration.",

@@ -1,8 +1,11 @@
 /* Atomic app shell. Versioned assets keep open pages consistent during updates. */
-const CACHE = 'flagship-ops-v201-service-centre-qa';
+const CACHE = 'flagship-ops-v202-stock-transfer-diagnostics';
 const SHELL = [
-  "./service-centre.js?release=flagship-ops-v201-service-centre-qa",
-  "./customer-history.js?release=flagship-ops-v201-service-centre-qa",
+  "./ops-diagnostics.js?release=flagship-ops-v202-stock-transfer-diagnostics",
+  "./stock-transfer.js?release=flagship-ops-v202-stock-transfer-diagnostics",
+
+  "./service-centre.js?release=flagship-ops-v202-stock-transfer-diagnostics",
+  "./customer-history.js?release=flagship-ops-v202-stock-transfer-diagnostics",
   "./quote-acceptance-client.js?release=flagship-ops-v196-quote-acceptance",
   "./proposal-pdf.js?release=flagship-ops-v196-quote-acceptance",
   "./app-calendar-tools.js?release=timetree-google-sync-v180",
@@ -11,7 +14,7 @@ const SHELL = [
   "./index.html",
   "./ops-theme.css?release=flagship-ops-v196-quote-acceptance",
   "./ops-theme.js?release=flagship-ops-v196-quote-acceptance",
-  "./ops-dashboard.js?release=flagship-ops-v201-service-centre-qa",
+  "./ops-dashboard.js?release=flagship-ops-v202-stock-transfer-diagnostics",
   "./ops-updates-v135.js?release=flagship-ops-v172-calendar-confirm",
   "./release-notes.json",
   "./calendar-ui.6f647da4d4a8.css",
@@ -31,7 +34,7 @@ const SHELL = [
   "./purchase-orders.js?release=flagship-ops-v151-attendance",
   "./po-inventory.js?release=flagship-ops-v151-attendance"
 ];
-SHELL.push("./attendance-review.js?release=flagship-ops-v201-service-centre-qa");
+SHELL.push("./attendance-review.js?release=flagship-ops-v202-stock-transfer-diagnostics");
 const REQUIRED = SHELL.filter(p=>/\.(?:js|css)(?:\?|$)/.test(p)||p==='./index.html'||p==='./');
 const MANUAL_GRANT_CACHE='manual-update-approval-flagship';
 async function requireManualUpdateApproval(){

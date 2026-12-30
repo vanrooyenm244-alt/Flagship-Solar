@@ -268,7 +268,7 @@ function stockUpload_(user, place, rows, source, reference) {
 
 /** Returns a response, or null if this was not a stock request. */
 function stockCountSheet_(){var ss=flagshipStockSpreadsheet_(),sh=ss.getSheetByName(STOCK_COUNT_SHEET)||ss.insertSheet(STOCK_COUNT_SHEET);if(!sh.getLastRow())sh.appendRow(['Timestamp','User','Location','Item','Old','Count','Movement']);return sh;}
-function stockDailyReport_(date){var ss=flagshipStockSpreadsheet_(),tz=ss.getSpreadsheetTimeZone()||'Africa/Johannesburg',sh=stockCountSheet_(),counts=[];date=date||Utilities.formatDate(new Date(),tz,'yyyy-MM-dd');if(sh.getLastRow()>1)sh.getRange(2,1,sh.getLastRow()-1,7).getValues().forEach(function(r){if(Utilities.formatDate(new Date(r[0]),tz,'yyyy-MM-dd')===date)counts.push({timestamp:Utilities.formatDate(new Date(r[0]),tz,'yyyy-MM-dd HH:mm:ss'),user:r[1],location:r[2],description:r[3],old:r[4],count:r[5],delta:r[6]});});return {date:date,counts:counts,movements:counts.filter(function(x){return x.delta!==0;})};}
+function stockDailyReport_(date){var ss=flagshipStockSpreadsheet_(),tz=ss.getSpreadsheetTimeZone()||'Africa/Johannesburg',sh=stockCountSheet_(),counts=[];date=date||Utilities.formatDate(new Date(),tz,'yyyy-MM-dd');if(sh.getLastRow()>1)sh.getRange(2,1,sh.getLastRow()-1,7).getValues().forEach(function(r){if(Utilities.formatDate(new Date(r[0]),tz,'yyyy-MM-dd')===date)counts.push({timestamp:Utilities.formatDate(new Date(r[0]),tz,'yyyy-MM-dd HH:mm:ss'),user:r[1],location:r[2],description:r[3],old:r[4],count:r[5],delta:r[6]});});var j=ss.getSheetByName('Stock_Transfers');if(j&&j.getLastRow()>1)j.getRange(2,1,j.getLastRow()-1,8).getValues().forEach(function(r){if(r[5]!=='COMPLETED'||Utilities.formatDate(new Date(r[1]),tz,'yyyy-MM-dd')!==date)return;JSON.parse(r[7]).forEach(function(x){[[r[3],x.fromBefore,x.fromAfter],[r[4],x.toBefore,x.toAfter]].forEach(function(m){counts.push({timestamp:Utilities.formatDate(new Date(r[1]),tz,'yyyy-MM-dd HH:mm:ss'),user:r[2],location:m[0],description:x.item,old:m[1],count:m[2],delta:m[2]-m[1],type:'transfer',requestId:r[0]});});});});return {date:date,counts:counts,movements:counts.filter(function(x){return x.delta!==0;})};}
 
 function stockGet_(p, body) {
   if(p.action==='stockReport'){auth_(body);return out_({ok:true,report:stockDailyReport_(p.date)});}
@@ -282,6 +282,12 @@ function stockGet_(p, body) {
 }
 
 function stockPost_(body) {
+  if(body.action==='stockTransfer'){
+    var u=auth_(body);
+    if(body.company!=='Flagship Solar'||(!permissionAllowed_(u,'Flagship Solar','stock.transfer')&&!(u.role==='Admin'&&permissionAllowed_(u,'Flagship Solar','stock.manage'))))throw Error('Flagship stock transfer privilege required.');
+    return out_({ok:true,result:stockTransfer_(u,body)});
+  }
+
   if(body.action==='stockDisplaySave'){var u=auth_(body);return out_({ok:true,result:stockDisplaySave_(u,body.items,body.revision)});}
   if (body.action === 'stockCount') {
     var u = auth_(body);
@@ -589,3 +595,52 @@ function seedStock_() {
   return rows.length;
 }
 
+
+/* A transfer conserves the total. The legacy router serializes this with stock counts.
+ * A durable intent is written before the single quantity-grid update. An uncertain
+ * request is never replayed automatically, preventing duplicate physical transfers. */
+function stockTransferPlan_(rows,from,to,lines){
+  if(STOCK_PLACES.indexOf(from)<0||STOCK_PLACES.indexOf(to)<0||from===to)throw Error('Choose two different Flagship stock locations.');
+  if(!Array.isArray(lines)||!lines.length||lines.length>100)throw Error('Add 1–100 stock lines.');
+  var lookup=Object.create(null),plans=Object.create(null);
+  rows.forEach(function(r){lookup[r.item]=Object.prototype.hasOwnProperty.call(lookup,r.item)?null:r;});
+  lines.forEach(function(l){
+    var r=l&&lookup[l.item],q=l&&l.qty;
+    if(!r)throw Error('Unknown or duplicate stock item.');
+    if(typeof q!=='number'||!Number.isSafeInteger(q)||q<=0)throw Error('Quantity must be a positive whole number.');
+    if(!plans[r.row])plans[r.row]={item:r.item,row:r.row,qty:0,fromBefore:r[from],toBefore:r[to]};
+    plans[r.row].qty+=q;
+  });
+  return Object.keys(plans).map(function(k){var x=plans[k];
+    if(!Number.isSafeInteger(x.qty)||!isFinite(x.fromBefore)||!isFinite(x.toBefore)||x.fromBefore<x.qty||x.toBefore<0)throw Error(x.item+' has insufficient or invalid stock in '+from+'.');
+    x.fromAfter=x.fromBefore-x.qty;x.toAfter=x.toBefore+x.qty;return x;
+  });
+}
+function stockTransfer_(u,b){
+  var from=String(b.from||''),to=String(b.to||''),id=String(b.requestId||''),reason=String(b.reason||'').trim().slice(0,250);
+  if(!/^[a-zA-Z0-9_-]{12,100}$/.test(id)||!reason)throw Error('Request ID and transfer reason are required.');
+  if(b.preview===true)return {preview:true,plans:stockTransferPlan_(stockRows_(),from,to,b.lines)};
+  var sig=JSON.stringify([from,to,b.lines,reason]),ss=flagshipStockSpreadsheet_();
+  var journal=ss.getSheetByName('Stock_Transfers');
+  if(journal&&journal.getLastRow()>1){
+    var all=journal.getRange(2,1,journal.getLastRow()-1,8).getValues();
+    for(var i=0;i<all.length;i++){var old=all[i];if(old[0]!==id)continue;
+      if(old[2]!==u.username||old[6]!==sig)throw Error('Transfer request ID conflict.');
+      if(old[5]!=='COMPLETED')throw Error('Previous transfer outcome uncertain; ask an administrator to reconcile Stock_Transfers before retrying.');
+      return {requestId:id,changed:JSON.parse(old[7]).length,unchanged:true};
+    }
+  }
+  var plans=stockTransferPlan_(stockRows_(),from,to,b.lines),sh=stockSheet_();if(sig.length>45000||JSON.stringify(plans).length>45000)throw Error('Transfer is too large; split into smaller batches.');
+  var range=sh.getRange(2,5,sh.getLastRow()-1,3),grid=range.getValues(),formulas=range.getFormulas();
+  var fi=STOCK_PLACES.indexOf(from),ti=STOCK_PLACES.indexOf(to);
+  plans.forEach(function(x){var k=x.row-2;if(formulas[k][fi]||formulas[k][ti])throw Error('Cannot transfer formula-controlled quantity: '+x.item);
+    if(Number(grid[k][fi])!==x.fromBefore||Number(grid[k][ti])!==x.toBefore)throw Error('Stock changed; refresh and try again.');
+    grid[k][fi]=x.fromAfter;grid[k][ti]=x.toAfter;});
+  grid.forEach(function(r,i){r.forEach(function(v,j){if(formulas[i][j])r[j]=formulas[i][j];});});
+  if(!journal){journal=ss.insertSheet('Stock_Transfers');journal.appendRow(['Request ID','Timestamp','User','From','To','Status','Request JSON','Movement JSON']);}
+  journal.appendRow([id,new Date(),u.username,from,to,'PENDING',sig,JSON.stringify(plans)]);
+  var jr=journal.getLastRow();SpreadsheetApp.flush();
+  range.setValues(grid);SpreadsheetApp.flush();
+  journal.getRange(jr,6).setValue('COMPLETED');SpreadsheetApp.flush();
+  return {requestId:id,changed:plans.length};
+}
