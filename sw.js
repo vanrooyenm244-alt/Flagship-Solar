@@ -1,12 +1,12 @@
 /* Atomic app shell. Versioned assets keep open pages consistent during updates. */
-const CACHE = 'flagship-ops-v203-online-booking';
+const CACHE = 'flagship-ops-v204-week-view';
 const SHELL = [
-  "./online-booking.js?release=flagship-ops-v203-online-booking",
-  "./ops-diagnostics.js?release=flagship-ops-v203-online-booking",
-  "./stock-transfer.js?release=flagship-ops-v203-online-booking",
+  "./online-booking.js?release=flagship-ops-v204-week-view",
+  "./ops-diagnostics.js?release=flagship-ops-v204-week-view",
+  "./stock-transfer.js?release=flagship-ops-v204-week-view",
 
-  "./service-centre.js?release=flagship-ops-v203-online-booking",
-  "./customer-history.js?release=flagship-ops-v203-online-booking",
+  "./service-centre.js?release=flagship-ops-v204-week-view",
+  "./customer-history.js?release=flagship-ops-v204-week-view",
   "./quote-acceptance-client.js?release=flagship-ops-v196-quote-acceptance",
   "./proposal-pdf.js?release=flagship-ops-v196-quote-acceptance",
   "./app-calendar-tools.js?release=timetree-google-sync-v180",
@@ -15,7 +15,7 @@ const SHELL = [
   "./index.html",
   "./ops-theme.css?release=flagship-ops-v196-quote-acceptance",
   "./ops-theme.js?release=flagship-ops-v196-quote-acceptance",
-  "./ops-dashboard.js?release=flagship-ops-v203-online-booking",
+  "./ops-dashboard.js?release=flagship-ops-v204-week-view",
   "./ops-updates-v135.js?release=flagship-ops-v172-calendar-confirm",
   "./release-notes.json",
   "./calendar-ui.6f647da4d4a8.css",
@@ -35,7 +35,7 @@ const SHELL = [
   "./purchase-orders.js?release=flagship-ops-v151-attendance",
   "./po-inventory.js?release=flagship-ops-v151-attendance"
 ];
-SHELL.push("./attendance-review.js?release=flagship-ops-v203-online-booking");
+SHELL.push("./attendance-review.js?release=flagship-ops-v204-week-view");
 const REQUIRED = SHELL.filter(p=>/\.(?:js|css)(?:\?|$)/.test(p)||p==='./index.html'||p==='./');
 const MANUAL_GRANT_CACHE='manual-update-approval-flagship';
 async function requireManualUpdateApproval(){

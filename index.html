@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="flagship-release" content="flagship-ops-v203-online-booking">
+<meta name="flagship-release" content="flagship-ops-v204-week-view">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1F4E79">
@@ -918,7 +918,7 @@ input::placeholder,textarea::placeholder{color:currentColor;opacity:.8}
       <button class="btn ghost" id="calPrev" aria-label="Previous month" type="button">‹</button><button class="btn ghost" id="calToday" type="button">Today</button><button class="btn ghost" id="calNext" aria-label="Next month" type="button">›</button>
       <button class="btn ghost" id="calToggleMode" type="button">All jobs</button><button class="btn" id="calNew" type="button">+ Schedule job</button><button class="btn ghost" id="calEnableNotifications" type="button">Enable notifications</button><span id="calNotificationStatus" class="hint" role="status"></span>
     </div>
-    <div class="cal-toolbar"><h3 id="calTitle"></h3><a href="https://timetreeapp.com/calendars/tWArSY8T3wtt" target="_blank" rel="noopener noreferrer">Open TimeTree ↗</a><button class="btn ghost" id="calRefresh" type="button">Refresh</button><div class="cal-switch"><button id="calAgenda" aria-pressed="true">Agenda</button><button id="calMonth" aria-pressed="false">Month</button></div></div>
+    <div class="cal-toolbar"><h3 id="calTitle"></h3><a href="https://timetreeapp.com/calendars/tWArSY8T3wtt" target="_blank" rel="noopener noreferrer">Open TimeTree ↗</a><button class="btn ghost" id="calRefresh" type="button">Refresh</button><div class="cal-switch"><button id="calAgenda" aria-pressed="true">Agenda</button><button id="calMonth" aria-pressed="false">Month</button><button id="calWeek" aria-pressed="false">Week</button><button id="calDay" aria-pressed="false">Day</button></div></div>
     <div class="cal-search-wrap"><input id="calSearch" class="cal-search" type="search" placeholder="Search customer name or address" aria-label="Search calendar by customer name or address" autocomplete="off"></div><p id="calSyncStatus" style="font-size:12px" role="status"></p><div id="calGrid"></div><div id="calTTDetails" class="cal-details hidden"><pre id="calTTText" style="white-space:pre-wrap;font:inherit"></pre><a id="calTTSource" target="_blank" rel="noopener noreferrer">Open booking in TimeTree</a><button class="btn ghost" type="button" onclick="document.getElementById('calTTDetails').classList.add('hidden')">Close</button></div>
     <div id="calForm" class="hidden" style="margin-top:15px;border-top:1px solid #ddd;padding-top:15px">
       <h3>Schedule Job</h3>
@@ -1717,6 +1717,9 @@ var CAL_DATE=new Date(), CAL_ALL=false, CAL_MODE_INIT=false;
 function calPad_(n){return String(n).padStart(2,'0');}
 function calDateKey_(d){return d.getFullYear()+'-'+calPad_(d.getMonth()+1)+'-'+calPad_(d.getDate());}
 function calEsc_(x){return esc(x||'');}
+function calChooseDate_(d){CAL_DATE=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);CAL_DAY=calDateKey_(CAL_DATE);}
+function calWeekStart_(d){var x=new Date(d);x.setDate(x.getDate()-(x.getDay()+6)%7);return x;}
+function calWeekLayout_(items,date){var start=calWeekStart_(date),end=new Date(start);end.setDate(end.getDate()+6);var view={html:'',errors:[],title:start.toLocaleDateString(undefined,{day:'numeric',month:'short'})+' – '+end.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})};for(var i=0;i<7;i++){var d=new Date(start);d.setDate(d.getDate()+i);var k=calDateKey_(d),v=TimeTreeCalendar.layout(items,d,'day','data-cal-open',k);view.html+='<section class="cal-week-day"><button class="btn" type="button" data-cal-day="'+k+'">'+d.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'})+'</button>'+v.html+'</section>';view.errors=view.errors.concat(v.errors);}return view;}
 function calWindow_(){return {from:calDateKey_(new Date(CAL_DATE.getFullYear(),CAL_DATE.getMonth(),-6)),to:calDateKey_(new Date(CAL_DATE.getFullYear(),CAL_DATE.getMonth()+1,7))};}
 function flagshipHomeToday_(){
  var box=document.getElementById('fsTodayBookings');if(!box||!ME)return;
@@ -1850,11 +1853,16 @@ function calRender_(){
     document.getElementById('calToggleMode').textContent=CAL_ALL?'My jobs':'All jobs';
     document.getElementById('calAgenda').setAttribute('aria-pressed',String(CAL_VIEW==='agenda'));
     document.getElementById('calMonth').setAttribute('aria-pressed',String(CAL_VIEW==='month'));
-    var view=TimeTreeCalendar.layout(items,CAL_DATE,CAL_VIEW,'data-cal-open',CAL_DAY);
+    document.getElementById('calWeek').setAttribute('aria-pressed',String(CAL_VIEW==='week'));
+    document.getElementById('calDay').setAttribute('aria-pressed',String(CAL_VIEW==='day'));
+    var view=CAL_VIEW==='week'?calWeekLayout_(items,CAL_DATE):TimeTreeCalendar.layout(items,CAL_DATE,CAL_VIEW,'data-cal-open',CAL_DAY);
+    if(CAL_VIEW==='week')document.getElementById('calTitle').textContent=view.title;
+    var unit=CAL_VIEW==='week'?'week':CAL_VIEW==='day'?'day':'month';
+    document.getElementById('calPrev').setAttribute('aria-label','Previous '+unit);document.getElementById('calNext').setAttribute('aria-label','Next '+unit);
     if(view.errors.length)document.getElementById('calSyncStatus').textContent='Some recurring bookings need review: '+view.errors.join('; ');
     document.getElementById('calGrid').innerHTML=view.html;
     if(CAL_VIEW==='day')document.getElementById('calTitle').textContent=new Date(CAL_DAY+'T12:00:00').toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
-    document.getElementById('calGrid').querySelectorAll('[data-cal-day]').forEach(function(el){el.onclick=function(){CAL_DAY=el.getAttribute('data-cal-day');CAL_VIEW='day';calRender_();};});
+    document.getElementById('calGrid').querySelectorAll('[data-cal-day]').forEach(function(el){el.onclick=function(){calChooseDate_(new Date(el.getAttribute('data-cal-day')+'T12:00:00'));CAL_VIEW='day';showCalendar();};});
     document.querySelectorAll('[data-cal-open]').forEach(function(el){el.onclick=function(){calOpen_(el.getAttribute('data-cal-open'));};});
   });
 }
@@ -1862,6 +1870,8 @@ document.getElementById('calRefresh').onclick=function(){CAL_SEARCH_OWNER='';CAL
 document.getElementById('calSearch').addEventListener('input',function(){calRender_();});
 document.getElementById('calAgenda').onclick=function(){CAL_VIEW='agenda';calRender_();};
 document.getElementById('calMonth').onclick=function(){CAL_VIEW='month';calRender_();};
+document.getElementById('calWeek').onclick=function(){calChooseDate_(CAL_DATE);CAL_VIEW='week';showCalendar();};
+document.getElementById('calDay').onclick=function(){calChooseDate_(CAL_DATE);CAL_VIEW='day';showCalendar();};
 var calOpening_=Object.create(null);
 function calLinkedCardId_(id){
   // A stable booking identity makes retried opens reuse the same draft.
@@ -1913,7 +1923,7 @@ function calOpen_(id,openCard){
     });
   }).catch(function(e){alert('Could not open calendar job: '+e.message);}).finally(function(){delete calOpening_[id];});
 }
-function calShiftMonth_(delta){CAL_DATE.setDate(1);CAL_DATE.setMonth(CAL_DATE.getMonth()+delta);if(CAL_VIEW==='day')CAL_VIEW='agenda';showCalendar();}
+function calShiftMonth_(delta){if(CAL_VIEW==='week'||CAL_VIEW==='day'){var d=new Date(CAL_DATE);d.setDate(d.getDate()+delta*(CAL_VIEW==='week'?7:1));calChooseDate_(d);}else{calChooseDate_(new Date(CAL_DATE.getFullYear(),CAL_DATE.getMonth()+delta,1));}showCalendar();}
 var CAL_JOB_LINK=null,CAL_REQUEST_ID='',CAL_EDIT=null;
 // The backend acquires this lock before it touches Google or Sheets.
 // Only a lock timeout is safe to retry automatically; every other failure
@@ -1931,7 +1941,7 @@ document.getElementById('calCancel').addEventListener('click',function(){CAL_JOB
 document.getElementById('calToggleMode').addEventListener('click',function(){CAL_ALL=!CAL_ALL;calRender_();});
 document.getElementById('calPrev').addEventListener('click',function(){calShiftMonth_(-1);});
 document.getElementById('calNext').addEventListener('click',function(){calShiftMonth_(1);});
-document.getElementById('calToday').addEventListener('click',function(){CAL_DATE=new Date();CAL_DAY=calDateKey_(CAL_DATE);if(CAL_VIEW==='day')CAL_VIEW='agenda';showCalendar();});
+document.getElementById('calToday').addEventListener('click',function(){calChooseDate_(new Date());showCalendar();});
 document.getElementById('calSave').addEventListener('click',function(){if(this.disabled)return;var saveButton=this;saveButton.disabled=true;var e={id:CAL_REQUEST_ID||(CAL_REQUEST_ID='cal-'+Date.now()+'-'+Math.random().toString(36).slice(2,9)),jobListId:CAL_JOB_LINK?CAL_JOB_LINK.job.jobListId:'',customer:document.getElementById('calCustomer').value.trim(),site:document.getElementById('calSite').value.trim(),date:document.getElementById('calDate').value,endDate:document.getElementById('calEndDate').value||document.getElementById('calDate').value,allDay:document.getElementById('calAllDay').checked,repeat:document.getElementById('calRepeat').value,startTime:document.getElementById('calStart').value,endTime:document.getElementById('calEnd').value,technician:Array.from(document.querySelectorAll('#calTechOptions input:checked')).map(function(x){return x.dataset.name;}).join(', '),assignedUsernames:Array.from(document.querySelectorAll('#calTechOptions input:checked')).map(function(x){return x.value;}),company:'Flagship Solar',jobNo:document.getElementById('calJobNo').value.trim(),jobType:document.getElementById('calType').value.trim(),notes:document.getElementById('calNotes').value.trim(),status:'SCHEDULED',approvalStatus:'APPROVED',source:'manual',createdAt:Date.now(),updatedAt:Date.now()};if(CAL_EDIT){e.googleEventId=CAL_EDIT.googleEventId;e.googleEtag=CAL_EDIT.googleEtag;if(e.repeat==='keep'){delete e.repeat;e.recurrences=CAL_EDIT.recurrences||[];}}if(!e.assignedUsernames.length){document.getElementById('calMsg').textContent='Select at least one technician.';saveButton.disabled=false;return;}if(!e.customer||!e.date){document.getElementById('calMsg').textContent='Customer and date are required.';saveButton.disabled=false;return;}if(!e.allDay&&e.endTime&&(!e.startTime||e.endDate===e.date&&e.endTime<=e.startTime)){document.getElementById('calMsg').textContent='End time must be after start time.';saveButton.disabled=false;return;}var owner=calOwner_();document.getElementById('calMsg').textContent='Saving to Calendar…';if(e.allDay){e.startTime='';e.endTime='';}calendarSaveRequest_(e,function(message){if(owner===calOwner_())document.getElementById('calMsg').textContent=message;}).then(function(j){if(!j.id||j.id!==e.id||!j.event)throw new Error('Invalid calendar acknowledgement.');if(owner!==calOwner_())return;Object.assign(e,j.event);e.updatedAt=Number(j.updatedAt)||e.updatedAt;if(e.source!=='google')e.source='server';if(CAL_LIVE_OWNER===owner&&Array.isArray(CAL_LIVE_EVENTS)){CAL_LIVE_EVENTS=CAL_LIVE_EVENTS.filter(function(item){return item.id!==e.id;});CAL_LIVE_EVENTS.push(e);}document.getElementById('calForm').classList.add('hidden');CAL_JOB_LINK=null;if(window.QuoteJobCalendar)QuoteJobCalendar.clear();CAL_SEARCH_OWNER='';CAL_SEARCH_EVENTS=null;CAL_SEARCH_AT=0;return put('calendar',e).catch(function(error){console.warn('Calendar saved; offline cache unavailable',error);}).then(function(){if(owner!==calOwner_())return;document.getElementById('calSyncStatus').textContent='Booking confirmed. Updating…';return Promise.resolve(CAL_SYNC&&CAL_SYNC.promise).then(function(){if(owner===calOwner_())return showCalendar(true);});});}).catch(function(err){if(owner===calOwner_())document.getElementById('calMsg').textContent='Booking not confirmed. Check the Calendar before retrying: '+String(err.message||err);}).finally(function(){saveButton.disabled=false;});});
 
 /* ============ screens ============ */
@@ -6641,7 +6651,7 @@ window.addEventListener("load",function(){QuoteJobCalendar.init({
   document.getElementById('calNew').click();
   CAL_JOB_LINK={job:job,booking:booking};CAL_REQUEST_ID=job.bookingId;
   var fields={calCustomer:job.customer,calSite:job.site,calJobNo:job.jobNo,calType:'Site Visit',calNotes:booking?booking.notes:job.notes};
-  if(booking){fields.calDate=booking.date;fields.calStart=booking.startTime;fields.calEnd=booking.endTime;CAL_DATE=new Date(booking.date+'T12:00:00');showCalendar();}
+  if(booking){fields.calDate=booking.date;fields.calStart=booking.startTime;fields.calEnd=booking.endTime;calChooseDate_(new Date(booking.date+'T12:00:00'));showCalendar();}
   Object.keys(fields).forEach(function(id){document.getElementById(id).value=fields[id]||'';});
   ['calCustomer','calSite','calJobNo','calType'].forEach(function(id){document.getElementById(id).readOnly=true;});document.getElementById('calForm').classList.remove('hidden');document.getElementById('calForm').scrollIntoView({behavior:'smooth'});
  }
@@ -6793,10 +6803,10 @@ let b=document.createElement('button'),h=document.createElement('div');b.classNa
 <script src="./xero-customer.js?release=flagship-ops-v151-attendance"></script>
 <script src="./po-inventory.js?release=flagship-ops-v151-attendance"></script>
 <script src="./purchase-orders.js?release=flagship-ops-v151-attendance"></script>
-<script src="./ops-dashboard.js?release=flagship-ops-v203-online-booking"></script>
+<script src="./ops-dashboard.js?release=flagship-ops-v204-week-view"></script>
 <script src="./ops-updates-v135.js?release=flagship-ops-v172-calendar-confirm"></script>
 
-<script src="./attendance-review.js?release=flagship-ops-v203-online-booking"></script><nav id="fsBottomNav" class="fs-bottom-nav hidden" aria-label="Primary navigation">
+<script src="./attendance-review.js?release=flagship-ops-v204-week-view"></script><nav id="fsBottomNav" class="fs-bottom-nav hidden" aria-label="Primary navigation">
   <button type="button" data-screen="screenHome" aria-label="Home"><span aria-hidden="true">⌂</span><small>Home</small></button>
   <button type="button" data-screen="screenCalendar" data-permission="calendar.view" aria-label="Calendar"><span aria-hidden="true">▦</span><small>Calendar</small></button>
   <button type="button" data-screen="screenProps" data-permission="proposals.view" aria-label="Estimates"><span aria-hidden="true">▤</span><small>Estimate</small></button>
@@ -6852,7 +6862,7 @@ let b=document.createElement('button'),h=document.createElement('div');b.classNa
 })();
 
 fieldAddressSearch_(document.getElementById('calSite'),function(q){return window.FlagshipQuoteBridge.read({action:'calendarAddressSearch',q:q});});
-</script><script src="./customer-history.js?release=flagship-ops-v203-online-booking"></script><script src="./service-centre.js?release=flagship-ops-v203-online-booking"></script><script src="ops-diagnostics.js?release=flagship-ops-v203-online-booking"></script><script src="stock-transfer.js?release=flagship-ops-v203-online-booking"></script><script src="online-booking.js?release=flagship-ops-v203-online-booking"></script></body>
+</script><script src="./customer-history.js?release=flagship-ops-v204-week-view"></script><script src="./service-centre.js?release=flagship-ops-v204-week-view"></script><script src="ops-diagnostics.js?release=flagship-ops-v204-week-view"></script><script src="stock-transfer.js?release=flagship-ops-v204-week-view"></script><script src="online-booking.js?release=flagship-ops-v204-week-view"></script></body>
 </html>
 
 
