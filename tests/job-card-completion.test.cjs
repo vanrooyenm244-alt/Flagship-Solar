@@ -22,3 +22,15 @@ test('Job Cards expose approved Details Photos PDF workflow and gallery',()=>{co
 test('Job Card list uses field-ready photo preview cards',()=>{const main=fs.readFileSync('index.html','utf8');assert.match(main,/function jcFirstPhoto_/);assert.match(main,/class="jc-thumb"/);assert.match(main,/jc-cardrow/);assert.match(main,/data-jc-open/);});
 
 test('Job Card photo sync remembers storage and does not re-upload unchanged photos',()=>{const main=fs.readFileSync('index.html','utf8');assert.match(main,/function jcRememberPhotoStorage_/);assert.match(main,/v\.storage&&v\.storage\.bucket==='job-card-photos'&&v\.storage\.path/);assert.match(main,/jcRememberPhotoStorage_\(card,remoteCard\)/);});
+
+test('SSEG draft keeps each section heading together with a field; preserves zero and blank distinction',()=>{
+ const vm=require('node:vm'),ctx={};vm.createContext(ctx);
+ const a=html.indexOf('function ssegPdfBytes_('),b=html.indexOf("document.addEventListener('click',function(e){var b=e.target.closest",a);
+ vm.runInContext(html.slice(html.indexOf('var JC_SSEG_FIELDS='),html.indexOf('function jcSsegForm_'))+'\n'+html.slice(a,b),ctx);
+ const pdf=ctx.ssegPdfBytes_({number:'QA',site:'QA TEST',sections:{fullsolar:{inverter:'QA model',inverterKw:8,panelQty:12,strings:'2 x 6'},sseg:{earthResistance:0}}},ctx.JC_SSEG_FIELDS);
+ for(let i=1;i<=5;i++)assert.ok(pdf.includes('SECTION '+i+' - '));
+ const streams=[...pdf.matchAll(/\nstream\n([\s\S]*?)endstream/g)].map(x=>x[1]);
+ for(const stream of streams){const lines=stream.split('\n').filter(l=>l.includes(' Tj ET')&&!l.includes('SSEG DRAFT | Page'));if(lines.length)assert.ok(!lines.at(-1).includes('SECTION '),'orphan heading');}
+ assert.match(pdf,/Earth conductor resistance[\s\S]{0,100}\(0\) Tj ET/);
+ assert.ok(pdf.includes('Not recorded'));assert.ok(pdf.includes('NOT SIGNED'));assert.ok(pdf.includes('QA model'));
+});
