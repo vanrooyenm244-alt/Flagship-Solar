@@ -1,7 +1,8 @@
 {
-  "version": "flagship-ops-v209-role-navigation",
+  "version": "flagship-ops-v210-calendar-resilience",
   "date": "2026-12-31",
   "changes": [
+    "Calendar resilience: malformed legacy/provider bookings no longer hide valid bookings; show a review warning without guessing missing times.",
     "Role navigation: restore newly authorised Stock, Timesheets and other module tiles after permission refresh, and keep role restrictions for accounts without explicit grants.",
     "SSEG unsigned draft PDF: keep section headings with first field and preserve actual numeric zero values.",
     "Team capacity with configured shifts, multi-day scheduling, manual overrun/unplanned work reservations, safe equipment serial import and follow-up / verified job economics registers. No changes to R&D accounting connection.",
