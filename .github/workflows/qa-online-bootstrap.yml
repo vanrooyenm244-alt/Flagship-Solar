@@ -1,0 +1,61 @@
+name: Isolated Google QA bootstrap (never production)
+on:
+  push:
+    branches: [qa/online-stage-20261231]
+    paths: [.github/workflows/qa-online-bootstrap.yml]
+permissions:
+  contents: read
+concurrency:
+  group: isolated-qa-20261231
+  cancel-in-progress: false
+jobs:
+  qa:
+    if: github.ref == 'refs/heads/qa/online-stage-20261231'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      QA_SCRIPT_ID: '1uUa9s28eQvJJ97Q-RP0CLrLZaoAtz1fzE3h5GiZhCv2N9R_atzke6QyB'
+      PRODUCTION_SCRIPT_ID: ${{ secrets.APPS_SCRIPT_ID }}
+      CLASP_CREDENTIALS: ${{ secrets.APPS_SCRIPT_CLASP_CREDENTIALS }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Confirm QA-only target and build
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$PRODUCTION_SCRIPT_ID"
+          test -n "$CLASP_CREDENTIALS"
+          test "$QA_SCRIPT_ID" != "$PRODUCTION_SCRIPT_ID"
+          node qa-online/generate.cjs "$RUNNER_TEMP/qa-upload"
+          node -e 'const fs=require("fs"),p=JSON.parse(fs.readFileSync(process.argv[1]));if(p.scriptId!==process.env.QA_SCRIPT_ID)throw Error("Wrong QA target")' "$RUNNER_TEMP/qa-upload/.clasp.json"
+          for f in "$RUNNER_TEMP/qa-upload/"*.gs; do node --check < "$f"; done
+      - name: Install clasp
+        run: npm install --global @google/clasp
+      - name: Verify newly created QA project is blank
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s' "$CLASP_CREDENTIALS" > "$HOME/.clasprc.json"
+          mkdir "$RUNNER_TEMP/qa-before"
+          cp "$RUNNER_TEMP/qa-upload/.clasp.json" "$RUNNER_TEMP/qa-before/"
+          cd "$RUNNER_TEMP/qa-before"
+          clasp pull
+          node -e 'const fs=require("fs");let files=fs.readdirSync(".").filter(x=>/\.(gs|js)$/.test(x));if(files.length!==1||!/^\s*function\s+myFunction\s*\(\s*\)\s*\{\s*\}\s*$/.test(fs.readFileSync(files[0],"utf8")))throw Error("QA target is not the expected blank project; stopped")'
+      - name: Upload transformed source only to new QA project
+        working-directory: ${{ runner.temp }}/qa-upload
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$QA_SCRIPT_ID" != "$PRODUCTION_SCRIPT_ID"
+          node -e 'const c=require("./.clasp.json");if(c.scriptId!==process.env.QA_SCRIPT_ID)throw Error("Wrong QA target")'
+          clasp push --force
+          echo "QA-only source uploaded. No production deployment; private QA web deployment and test run require verification."
+      - name: Remove credentials
+        if: always()
+        run: rm -f "$HOME/.clasprc.json"
