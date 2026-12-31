@@ -94,3 +94,18 @@ test('dedicated access, audit and purchase-order books are never written to the 
  b.c.log_('fixture','test','test','','');assert.equal(b.auditSheets.get('Log').rows.length,3);assert.equal(b.sheets.get('Log').rows.length,1);
  b.adminSheets.delete('Users');assert.equal(b.get({action:'me'}).ok,false);assert.equal(b.sheets.get('Users').rows.length,1);
 });
+
+
+test('actual Job Card delete is scoped to the selected company in both directions',()=>{
+ const b=backend(),sh=b.operationalSheets.get('JobCards');
+ const card={id:'fixture-company-card',customer:'Synthetic',site:'QA Site',date:'2026-09-24',technicians:'Test Worker',status:'SUBMITTED',types:['custom'],sections:{}};
+ assert.equal(b.post({action:'jobCardSave',company:'Flagship Solar',jobCard:card}).ok,true);
+ const hi={...card,id:'hi:tt:90001:qa-1',company:'Hi Service',sourceBookingId:'tt:90001:qa-1'};
+ sh.appendRow([hi.id,hi.id,hi.customer,hi.site,hi.date,hi.technicians,'custom',hi.status,'admin',new Date(),new Date(),JSON.stringify(hi)]);
+ assert.equal(b.post({action:'jobCardDelete',company:'Hi Service',id:card.id}).ok,false);
+ assert.equal(b.post({action:'jobCardDelete',company:'Flagship Solar',id:hi.id}).ok,false);
+ assert.equal(b.get({action:'jobCards',company:'Flagship Solar'}).jobCards.length,1);
+ assert.equal(b.get({action:'jobCards',company:'Hi Service'}).jobCards.length,1);
+ assert.equal(b.post({action:'jobCardDelete',company:'Flagship Solar',id:card.id}).ok,true);
+ assert.equal(b.post({action:'jobCardDelete',company:'Hi Service',id:hi.id}).ok,true);
+});
