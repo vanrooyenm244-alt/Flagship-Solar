@@ -1,24 +1,24 @@
 /* Atomic app shell. Versioned assets keep open pages consistent during updates. */
-const CACHE = 'flagship-ops-v207-capacity-reconciliation';
+const CACHE = 'flagship-ops-v208-sseg-pdf-pagination';
 const SHELL = [
-  "./capacity.js?release=flagship-ops-v207-capacity-reconciliation",
-  "./operations-review.js?release=flagship-ops-v207-capacity-reconciliation",
-  "./platform-controls.js?release=flagship-ops-v207-capacity-reconciliation",
-  "./online-booking.js?release=flagship-ops-v207-capacity-reconciliation",
-  "./ops-diagnostics.js?release=flagship-ops-v207-capacity-reconciliation",
-  "./stock-transfer.js?release=flagship-ops-v207-capacity-reconciliation",
+  "./capacity.js?release=flagship-ops-v208-sseg-pdf-pagination",
+  "./operations-review.js?release=flagship-ops-v208-sseg-pdf-pagination",
+  "./platform-controls.js?release=flagship-ops-v208-sseg-pdf-pagination",
+  "./online-booking.js?release=flagship-ops-v208-sseg-pdf-pagination",
+  "./ops-diagnostics.js?release=flagship-ops-v208-sseg-pdf-pagination",
+  "./stock-transfer.js?release=flagship-ops-v208-sseg-pdf-pagination",
 
-  "./service-centre.js?release=flagship-ops-v207-capacity-reconciliation",
-  "./customer-history.js?release=flagship-ops-v207-capacity-reconciliation",
+  "./service-centre.js?release=flagship-ops-v208-sseg-pdf-pagination",
+  "./customer-history.js?release=flagship-ops-v208-sseg-pdf-pagination",
   "./quote-acceptance-client.js?release=flagship-ops-v196-quote-acceptance",
-  "./proposal-pdf.js?release=flagship-ops-v207-capacity-reconciliation",
+  "./proposal-pdf.js?release=flagship-ops-v208-sseg-pdf-pagination",
   "./app-calendar-tools.js?release=timetree-google-sync-v180",
   "./quote-job-calendar.js?release=20261104-step1-query",
   "./",
   "./index.html",
   "./ops-theme.css?release=flagship-ops-v196-quote-acceptance",
   "./ops-theme.js?release=flagship-ops-v196-quote-acceptance",
-  "./ops-dashboard.js?release=flagship-ops-v207-capacity-reconciliation",
+  "./ops-dashboard.js?release=flagship-ops-v208-sseg-pdf-pagination",
   "./ops-updates-v135.js?release=flagship-ops-v172-calendar-confirm",
   "./release-notes.json",
   "./calendar-ui.6f647da4d4a8.css",
@@ -38,7 +38,7 @@ const SHELL = [
   "./purchase-orders.js?release=flagship-ops-v151-attendance",
   "./po-inventory.js?release=flagship-ops-v151-attendance"
 ];
-SHELL.push("./attendance-review.js?release=flagship-ops-v207-capacity-reconciliation");
+SHELL.push("./attendance-review.js?release=flagship-ops-v208-sseg-pdf-pagination");
 const REQUIRED = SHELL.filter(p=>/\.(?:js|css)(?:\?|$)/.test(p)||p==='./index.html'||p==='./');
 const MANUAL_GRANT_CACHE='manual-update-approval-flagship';
 async function requireManualUpdateApproval(){
