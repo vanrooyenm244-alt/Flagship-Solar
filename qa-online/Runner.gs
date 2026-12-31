@@ -7,7 +7,7 @@ function qaGuard_(){
  var p=PropertiesService.getScriptProperties().getProperties();
  if(Object.keys(p).some(function(k){return /^(XERO_|SUPABASE_|TIMETREE_|WORK_GOOGLE_|GOOGLE_|TT_SESSION|PC_ACTIVE_|PC_CONN_)/.test(k);}))throw Error('External configuration not allowed in QA.');
 }
-function qaBook_(key,create){
+function qaIsolatedBook_(key,create){
  qaGuard_();if(['SHARED','FLAGSHIP','HI','RESTORE'].indexOf(key)<0)throw Error('Unknown QA book.');
  var p=PropertiesService.getScriptProperties(),k='QA_BOOK_'+key,id=p.getProperty(k),name=QA_PREFIX_+key;
  if(!id&&create){var b=SpreadsheetApp.create(name);id=b.getId();p.setProperty(k,id);}
@@ -24,13 +24,13 @@ function qaOpen_(id){
  var p=PropertiesService.getScriptProperties();
  ['SHARED','FLAGSHIP','HI','RESTORE'].forEach(function(k){var v=p.getProperty('QA_BOOK_'+k);if(v)a[v]=k;});
  if(!Object.prototype.hasOwnProperty.call(a,id))throw Error('QA refused unknown spreadsheet');
- return qaBook_(a[id],false);
+ return qaIsolatedBook_(a[id],false);
 }
-var qaSheets_=Object.freeze({openById:qaOpen_,getActiveSpreadsheet:function(){return qaBook_('SHARED',false);},flush:function(){qaGuard_();SpreadsheetApp.flush();}});
+var qaSheets_=Object.freeze({openById:qaOpen_,getActiveSpreadsheet:function(){return qaIsolatedBook_('SHARED',false);},flush:function(){qaGuard_();SpreadsheetApp.flush();}});
 var qaScript_=Object.freeze({getService:function(){return {getUrl:function(){return ScriptApp.getService().getUrl()||'https://qa.invalid/exec';}};}});
 function qaHeader_(book,name,headers){var s=book.getSheetByName(name)||book.insertSheet(name);if(!s.getLastRow())s.getRange(1,1,1,headers.length).setValues([headers]);else if(JSON.stringify(s.getRange(1,1,1,headers.length).getValues()[0])!==JSON.stringify(headers))throw Error('QA schema mismatch: '+name);return s;}
 function qaInitialize_(){
- qaGuard_();var shared=qaBook_('SHARED',true),fs=qaBook_('FLAGSHIP',true),hs=qaBook_('HI',true);
+ qaGuard_();var shared=qaIsolatedBook_('SHARED',true),fs=qaIsolatedBook_('FLAGSHIP',true),hs=qaIsolatedBook_('HI',true);
  Object.keys(SHEETS).forEach(function(n){qaHeader_(n==='Timesheets'?fs:shared,n,SHEETS[n]);});
  qaHeader_(hs,'Timesheets',SHEETS.Timesheets);
  qaHeader_(shared,'UserPermissions',['Username','Company','Permissions JSON','Updated','By']);
@@ -50,7 +50,7 @@ function qaCall_(method,body){
  return JSON.parse(v.getContent());
 }
 function runIsolatedQA(){
- var ids=qaInitialize_(),shared=qaBook_('SHARED',false),fs=qaBook_('FLAGSHIP',false),hs=qaBook_('HI',false);
+ var ids=qaInitialize_(),shared=qaIsolatedBook_('SHARED',false),fs=qaIsolatedBook_('FLAGSHIP',false),hs=qaIsolatedBook_('HI',false);
  var key='qa'+Utilities.getUuid().replace(/-/g,'').slice(0,12),worker=key+' worker',pw=Utilities.getUuid(),admin=key;
  var users=shared.getSheetByName('Users');users.appendRow([admin,'QA Admin '+key,'Admin','Active',hash_(admin,pw),new Date(),'']);users.appendRow([key+'w',worker,'Worker','Active',hash_(key+'w',pw),new Date(),'']);
  shared.getSheetByName('Workers').appendRow([worker,'Yes',new Date()]);
@@ -87,7 +87,7 @@ function runIsolatedQA(){
   var p={action:'hiStockTransfer',requestId:key+'-hi-stock',from:'Stoor',to:'CEY 59799',lines:[{code:key,qty:3}],reason:'QA only'},m=call('POST','Hi Service',p);expect(m.ok,JSON.stringify(m));expect(call('POST','Hi Service',p).ok);var v=sh.getRange(sh.getLastRow(),7,1,3).getValues()[0];expect(v[0]===7&&v[1]===3,JSON.stringify(v));return v;
  });
  check('external routes deny by default',function(){['xeroCreateQuote','xeroSetConfig','calendarSave','xeroCallback'].forEach(function(a){var denied=false;try{qaCall_('POST',{action:a});}catch(e){denied=true;}expect(denied,a+' not blocked');});});
- check('synthetic backup to new QA restore book',function(){var dest=qaBook_('RESTORE',true);var src=shared.getSheetByName('JobCards'),copy=src.copyTo(dest).setName('QA-'+key);expect(JSON.stringify(copy.getDataRange().getValues())===JSON.stringify(src.getDataRange().getValues()),'Copy mismatch');return {rows:copy.getLastRow()};});
+ check('synthetic backup to new QA restore book',function(){var dest=qaIsolatedBook_('RESTORE',true);var src=shared.getSheetByName('JobCards'),copy=src.copyTo(dest).setName('QA-'+key);expect(JSON.stringify(copy.getDataRange().getValues())===JSON.stringify(src.getDataRange().getValues()),'Copy mismatch');return {rows:copy.getLastRow()};});
  var result={qaOnly:true,source:'742bad3523433f327f416436e09f1ac3d8f748d0',fixture:key,books:ids,elapsedMs:Date.now()-start,results:r,passed:r.filter(function(x){return x.pass;}).length,total:r.length};console.log(JSON.stringify(result));PropertiesService.getScriptProperties().setProperty('QA_LAST_RESULTS',JSON.stringify(result));return result;
 }
 function doGet(){qaGuard_();return HtmlService.createHtmlOutput('<!doctype html><title>Flagship + Hi Service PRIVATE QA</title><h1>PRIVATE QA — synthetic only</h1><p>No production data, Xero, Calendar or external network access. Test results reflect the shared backend and actual isolated Google Sheets, not the complete application UI.</p><button id="run" onclick="this.disabled=true;google.script.run.withSuccessHandler(x=>{document.getElementById(\'results\').textContent=JSON.stringify(x,null,2);document.getElementById(\'run\').disabled=false}).withFailureHandler(e=>{document.getElementById(\'results\').textContent=e.message;document.getElementById(\'run\').disabled=false}).runIsolatedQA()">Run isolated QA</button><pre id="results"></pre>');}
