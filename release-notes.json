@@ -1,7 +1,8 @@
 {
-  "version": "flagship-ops-v207-capacity-reconciliation",
-  "date": "2026-12-30",
+  "version": "flagship-ops-v208-sseg-pdf-pagination",
+  "date": "2026-12-31",
   "changes": [
+    "SSEG unsigned draft PDF: keep section headings with first field and preserve actual numeric zero values.",
     "Team capacity with configured shifts, multi-day scheduling, manual overrun/unplanned work reservations, safe equipment serial import and follow-up / verified job economics registers. No changes to R&D accounting connection.",
     "Platform Owner administration: independently staged company Xero connections, protected shared R&D fallback and audited user-permissions preview. Internal accounting remains planned.",
     "Public customer landing page with quote and service requests, secure accepted-quote installation date requests and manual readiness confirmation. No payment processor.",
