@@ -1,7 +1,8 @@
 {
-  "version": "flagship-ops-v208-sseg-pdf-pagination",
+  "version": "flagship-ops-v209-role-navigation",
   "date": "2026-12-31",
   "changes": [
+    "Role navigation: restore newly authorised Stock, Timesheets and other module tiles after permission refresh, and keep role restrictions for accounts without explicit grants.",
     "SSEG unsigned draft PDF: keep section headings with first field and preserve actual numeric zero values.",
     "Team capacity with configured shifts, multi-day scheduling, manual overrun/unplanned work reservations, safe equipment serial import and follow-up / verified job economics registers. No changes to R&D accounting connection.",
     "Platform Owner administration: independently staged company Xero connections, protected shared R&D fallback and audited user-permissions preview. Internal accounting remains planned.",
