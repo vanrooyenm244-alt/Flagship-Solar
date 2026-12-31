@@ -1,29 +1,29 @@
 /* Atomic app shell. Versioned assets keep open pages consistent during updates. */
-const CACHE = 'flagship-ops-v209-role-navigation';
+const CACHE = 'flagship-ops-v210-calendar-resilience';
 const SHELL = [
-  "./capacity.js?release=flagship-ops-v209-role-navigation",
-  "./operations-review.js?release=flagship-ops-v209-role-navigation",
-  "./platform-controls.js?release=flagship-ops-v209-role-navigation",
-  "./online-booking.js?release=flagship-ops-v209-role-navigation",
-  "./ops-diagnostics.js?release=flagship-ops-v209-role-navigation",
-  "./stock-transfer.js?release=flagship-ops-v209-role-navigation",
+  "./capacity.js?release=flagship-ops-v210-calendar-resilience",
+  "./operations-review.js?release=flagship-ops-v210-calendar-resilience",
+  "./platform-controls.js?release=flagship-ops-v210-calendar-resilience",
+  "./online-booking.js?release=flagship-ops-v210-calendar-resilience",
+  "./ops-diagnostics.js?release=flagship-ops-v210-calendar-resilience",
+  "./stock-transfer.js?release=flagship-ops-v210-calendar-resilience",
 
-  "./service-centre.js?release=flagship-ops-v209-role-navigation",
-  "./customer-history.js?release=flagship-ops-v209-role-navigation",
+  "./service-centre.js?release=flagship-ops-v210-calendar-resilience",
+  "./customer-history.js?release=flagship-ops-v210-calendar-resilience",
   "./quote-acceptance-client.js?release=flagship-ops-v196-quote-acceptance",
-  "./proposal-pdf.js?release=flagship-ops-v209-role-navigation",
+  "./proposal-pdf.js?release=flagship-ops-v210-calendar-resilience",
   "./app-calendar-tools.js?release=timetree-google-sync-v180",
   "./quote-job-calendar.js?release=20261104-step1-query",
   "./",
   "./index.html",
   "./ops-theme.css?release=flagship-ops-v196-quote-acceptance",
   "./ops-theme.js?release=flagship-ops-v196-quote-acceptance",
-  "./ops-dashboard.js?release=flagship-ops-v209-role-navigation",
+  "./ops-dashboard.js?release=flagship-ops-v210-calendar-resilience",
   "./ops-updates-v135.js?release=flagship-ops-v172-calendar-confirm",
   "./release-notes.json",
   "./calendar-ui.6f647da4d4a8.css",
   "./vendor/rrule.min.js?release=flagship-ops-v151-attendance",
-  "./timetree-calendar.8f9594366230.js",
+  "./timetree-calendar.bc768cad667c.js",
   "./stock-count.js?release=flagship-ops-v151-attendance",
   "./user-privileges.js?release=flagship-ops-v151-attendance",
   "./supabase-client.js?release=flagship-ops-v151-attendance",
@@ -38,7 +38,7 @@ const SHELL = [
   "./purchase-orders.js?release=flagship-ops-v151-attendance",
   "./po-inventory.js?release=flagship-ops-v151-attendance"
 ];
-SHELL.push("./attendance-review.js?release=flagship-ops-v209-role-navigation");
+SHELL.push("./attendance-review.js?release=flagship-ops-v210-calendar-resilience");
 const REQUIRED = SHELL.filter(p=>/\.(?:js|css)(?:\?|$)/.test(p)||p==='./index.html'||p==='./');
 const MANUAL_GRANT_CACHE='manual-update-approval-flagship';
 async function requireManualUpdateApproval(){

@@ -5,19 +5,27 @@
   function days(e,start,end,from,to,out){var tz=e.allDay?'UTC':e.timeZone||'Africa/Johannesburg',a=parts(start,tz).date,b=parts(end,tz).date;var date=a<from?from:a;while(date<=b&&date<=to){if(date>=from)out.push(Object.assign({},e,{displayDate:date,occurrenceStart:start}));date=new Date(Date.parse(date+'T00:00:00Z')+86400000).toISOString().slice(0,10);}}
   function entries(items,from,to){
     var out=[],errors=[],lo=Date.parse(from+'T00:00:00Z')-86400000,hi=Date.parse(to+'T23:59:59Z')+86400000;
-    var overrides=new Set(items.filter(function(e){return e.recurringUuid;}).map(function(e){return e.sourceCalendarId+':'+e.recurringUuid+':'+e.date;}));
+    var overrides=new Set(items.filter(function(e){return e&&e.recurringUuid;}).map(function(e){return e.sourceCalendarId+':'+e.recurringUuid+':'+e.date;}));
+    function timestamp(v){if(typeof v==='number'&&Number.isFinite(v)&&Number.isFinite(new Date(v).getTime()))return v;if(typeof v==='string'&&/^-?\d+$/.test(v)){var n=Number(v);if(Number.isFinite(new Date(n).getTime()))return n;}return NaN;}
+    function warn(e,err){errors.push(String(e.customer||e.id||'Booking')+': '+String(err.message||err));}
     items.forEach(function(e){
-      if(e.status==='ARCHIVED')return;
+      if(!e||e.status==='ARCHIVED')return;
       if(e.source!=='timetree'&&e.source!=='google'){if(e.date>=from&&e.date<=to)out.push(Object.assign({},e,{displayDate:e.date}));return;}
-      if(!(e.recurrences||[]).length){days(e,e.startAt,e.endAt,from,to,out);return;}
+      var start=timestamp(e.startAt),end=timestamp(e.endAt);
+      if(!Number.isFinite(start)||!Number.isFinite(end)||end<start){warn(e,Error('Invalid or missing booking time; review the source booking'));return;}
+      // Validate this booking in isolation: one malformed legacy/provider row must not hide valid jobs.
+      try{
+        var zone=e.allDay?'UTC':e.timeZone||'Africa/Johannesburg';parts(start,zone);parts(end,zone);
+        if(!(e.recurrences||[]).length){days(e,start,end,from,to,out);return;}
+      }catch(err){warn(e,err);return;}
       try{
         if(!root.rrule)throw Error('Recurrence library unavailable');
-        var tz=e.allDay?'UTC':e.timeZone||'Africa/Johannesburg',stamp=parts(e.startAt,tz).stamp;
+        var tz=e.allDay?'UTC':e.timeZone||'Africa/Johannesburg',stamp=parts(start,tz).stamp;
         var dt='DTSTART'+(tz==='UTC'?':'+stamp+'Z':';TZID='+tz+':'+stamp);
         var rule=root.rrule.rrulestr(dt+'\n'+e.recurrences.join('\n'),{forceset:true});
-        var duration=Math.max(0,e.endAt-e.startAt);
+        var duration=end-start;
         rule.between(new Date(lo-duration),new Date(hi),true).forEach(function(d){var key=parts(d.getTime(),tz).date;if(!overrides.has(e.sourceCalendarId+':'+e.sourceEventId+':'+key))days(e,d.getTime(),d.getTime()+duration,from,to,out);});
-      }catch(err){errors.push(e.customer+': '+err.message);days(e,e.startAt,e.endAt,from,to,out);}
+      }catch(err){warn(e,err);try{days(e,start,end,from,to,out);}catch(fallbackError){warn(e,fallbackError);}}
     });
     return {events:out.sort(function(a,b){return (a.displayDate+(a.startTime||'')).localeCompare(b.displayDate+(b.startTime||''));}),errors:errors};
   }
@@ -44,6 +52,7 @@
       for(var i=0;i<42;i++){var d=new Date(start);d.setDate(start.getDate()+i);var date=key(d);html+='<div class="cal-day'+(d.getMonth()!==month.getMonth()?' outside':'')+(date===key(new Date())?' today':'')+'"><button type="button" class="cal-number" data-cal-day="'+date+'" aria-label="Open '+date+'">'+d.getDate()+'</button>'+(groups[date]||[]).map(booking).join('')+'</div>';}
       html+='</div>';
     }
+    if(view.errors.length)html='<p class="cal-empty" role="status">Some bookings need review: '+esc(view.errors.join('; '))+'</p>'+html;
     return {html:html,errors:view.errors};
   };
 })(typeof window!=='undefined'?window:globalThis);

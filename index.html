@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="flagship-release" content="flagship-ops-v209-role-navigation">
+<meta name="flagship-release" content="flagship-ops-v210-calendar-resilience">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1F4E79">
@@ -794,7 +794,7 @@ table.page{border-collapse:collapse}
   <script src="./supabase-config.js?release=flagship-ops-v151-attendance"></script>
   <script src="./supabase-client.js?release=flagship-ops-v151-attendance"></script>
   <script src="./timesheet-sync.js?release=flagship-ops-v151-attendance"></script>
-<script src="vendor/rrule.min.js?release=flagship-ops-v151-attendance"></script><script src="timetree-calendar.8f9594366230.js"></script><link rel="stylesheet" href="calendar-ui.6f647da4d4a8.css"><style>.dy.has-overtime,.dy.has-overtime .fl{background:#fff3a0!important;color:#172433!important}.dy.has-overtime input{background:#fffdf0;color:#172433}</style><link rel="stylesheet" href="./ops-theme.css?release=flagship-ops-v196-quote-acceptance"><script defer src="./ops-theme.js?release=flagship-ops-v196-quote-acceptance"></script><style>
+<script src="vendor/rrule.min.js?release=flagship-ops-v151-attendance"></script><script src="timetree-calendar.bc768cad667c.js"></script><link rel="stylesheet" href="calendar-ui.6f647da4d4a8.css"><style>.dy.has-overtime,.dy.has-overtime .fl{background:#fff3a0!important;color:#172433!important}.dy.has-overtime input{background:#fffdf0;color:#172433}</style><link rel="stylesheet" href="./ops-theme.css?release=flagship-ops-v196-quote-acceptance"><script defer src="./ops-theme.js?release=flagship-ops-v196-quote-acceptance"></script><style>
 @media screen {
 [data-field-contrast]{color:var(--field-contrast)!important}
 .maps-address-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 10px;font-size:13px}
@@ -1441,7 +1441,7 @@ input::placeholder,textarea::placeholder{color:currentColor;opacity:.8}
 </div>
 
 
-<script src="./quote-acceptance-client.js?release=flagship-ops-v196-quote-acceptance"></script><script src="proposal-pdf.js?release=flagship-ops-v209-role-navigation"></script><script src="user-privileges.js?release=flagship-ops-v151-attendance"></script><script src="stock-count.js?release=flagship-ops-v151-attendance"></script><script>
+<script src="./quote-acceptance-client.js?release=flagship-ops-v196-quote-acceptance"></script><script src="proposal-pdf.js?release=flagship-ops-v210-calendar-resilience"></script><script src="user-privileges.js?release=flagship-ops-v151-attendance"></script><script src="stock-count.js?release=flagship-ops-v151-attendance"></script><script>
 (function(){
 "use strict";
 
@@ -1736,7 +1736,7 @@ function flagshipHomeToday_(){
   var expanded=TimeTreeCalendar.entries(selected,today,today);
   var rows=expanded.events;
   box.replaceChildren();
-  if(expanded.errors.length){var warning=document.createElement('p');warning.textContent='Recurring appointment warning: '+expanded.errors.join('; ');box.append(warning);}
+  if(expanded.errors.length){var warning=document.createElement('p');warning.textContent='Calendar booking warning: '+expanded.errors.join('; ');box.append(warning);}
   if(!rows.length){var empty=document.createElement('p');empty.textContent='No appointments shown for today.';box.append(empty);return;}
   rows.forEach(function(e){
    var line=document.createElement('div');line.style.cssText='padding:10px 0;border-top:1px solid #dde5ec';
@@ -1859,7 +1859,7 @@ function calRender_(){
     if(CAL_VIEW==='week')document.getElementById('calTitle').textContent=view.title;
     var unit=CAL_VIEW==='week'?'week':CAL_VIEW==='day'?'day':'month';
     document.getElementById('calPrev').setAttribute('aria-label','Previous '+unit);document.getElementById('calNext').setAttribute('aria-label','Next '+unit);
-    if(view.errors.length)document.getElementById('calSyncStatus').textContent='Some recurring bookings need review: '+view.errors.join('; ');
+    if(view.errors.length)document.getElementById('calSyncStatus').textContent='Some bookings need review: '+view.errors.join('; ');
     document.getElementById('calGrid').innerHTML=view.html;
     if(CAL_VIEW==='day')document.getElementById('calTitle').textContent=new Date(CAL_DAY+'T12:00:00').toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
     document.getElementById('calGrid').querySelectorAll('[data-cal-day]').forEach(function(el){el.onclick=function(){calChooseDate_(new Date(el.getAttribute('data-cal-day')+'T12:00:00'));CAL_VIEW='day';showCalendar();};});
@@ -6803,10 +6803,10 @@ let b=document.createElement('button'),h=document.createElement('div');b.classNa
 <script src="./xero-customer.js?release=flagship-ops-v151-attendance"></script>
 <script src="./po-inventory.js?release=flagship-ops-v151-attendance"></script>
 <script src="./purchase-orders.js?release=flagship-ops-v151-attendance"></script>
-<script src="./ops-dashboard.js?release=flagship-ops-v209-role-navigation"></script>
+<script src="./ops-dashboard.js?release=flagship-ops-v210-calendar-resilience"></script>
 <script src="./ops-updates-v135.js?release=flagship-ops-v172-calendar-confirm"></script>
 
-<script src="./attendance-review.js?release=flagship-ops-v209-role-navigation"></script><nav id="fsBottomNav" class="fs-bottom-nav hidden" aria-label="Primary navigation">
+<script src="./attendance-review.js?release=flagship-ops-v210-calendar-resilience"></script><nav id="fsBottomNav" class="fs-bottom-nav hidden" aria-label="Primary navigation">
   <button type="button" data-screen="screenHome" aria-label="Home"><span aria-hidden="true">⌂</span><small>Home</small></button>
   <button type="button" data-screen="screenCalendar" data-permission="calendar.view" aria-label="Calendar"><span aria-hidden="true">▦</span><small>Calendar</small></button>
   <button type="button" data-screen="screenProps" data-permission="proposals.view" aria-label="Estimates"><span aria-hidden="true">▤</span><small>Estimate</small></button>
@@ -6862,9 +6862,9 @@ let b=document.createElement('button'),h=document.createElement('div');b.classNa
 })();
 
 fieldAddressSearch_(document.getElementById('calSite'),function(q){return window.FlagshipQuoteBridge.read({action:'calendarAddressSearch',q:q});});
-</script><script src="./customer-history.js?release=flagship-ops-v209-role-navigation"></script><script src="./service-centre.js?release=flagship-ops-v209-role-navigation"></script><script src="ops-diagnostics.js?release=flagship-ops-v209-role-navigation"></script><script src="stock-transfer.js?release=flagship-ops-v209-role-navigation"></script><script src="online-booking.js?release=flagship-ops-v209-role-navigation"></script><script src="./platform-controls.js?release=flagship-ops-v209-role-navigation"></script>
-<script src="./capacity.js?release=flagship-ops-v209-role-navigation"></script>
-<script src="./operations-review.js?release=flagship-ops-v209-role-navigation"></script>
+</script><script src="./customer-history.js?release=flagship-ops-v210-calendar-resilience"></script><script src="./service-centre.js?release=flagship-ops-v210-calendar-resilience"></script><script src="ops-diagnostics.js?release=flagship-ops-v210-calendar-resilience"></script><script src="stock-transfer.js?release=flagship-ops-v210-calendar-resilience"></script><script src="online-booking.js?release=flagship-ops-v210-calendar-resilience"></script><script src="./platform-controls.js?release=flagship-ops-v210-calendar-resilience"></script>
+<script src="./capacity.js?release=flagship-ops-v210-calendar-resilience"></script>
+<script src="./operations-review.js?release=flagship-ops-v210-calendar-resilience"></script>
 </body>
 </html>
 
