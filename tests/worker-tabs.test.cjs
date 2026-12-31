@@ -79,4 +79,13 @@ test('scoped rebuild still rejects its own conflicting legacy destination',()=>{
 test('scoped rebuild cannot bypass reserved names',()=>{const f=fixture();blocked(f,()=>f.ctx.rebuildWorkerTabs([' Users ']));});
 test('scoped preflight still catches global sanitized ownership collision',()=>{const f=fixture();f.master.rows.push(f.row('A/B'));blocked(f,()=>f.ctx.preflightWorkerTabs_(['AB'],true));});
 test('full rebuild still rejects unrelated conflicting legacy data before writes',()=>{const f=fixture();f.master.rows.push(f.row('Frank'),f.row('Ian'));f.sheet('Ian',[Array.from(f.ctx.WORKER_COLS),Array(13).fill('manual')]);blocked(f,()=>f.ctx.rebuildWorkerTabs());});
+test('scoped rebuild avoids redundant full-master reads while validating the owned destination',()=>{
+ const f=fixture(),r=f.row('Frank');f.master.rows.push(r);
+ const sh=f.sheet('Frank',[Array.from(f.ctx.WORKER_COLS),Array(13).fill('old')],'Frank');
+ let reads=0,validations=0;const master=f.ctx.workerMasterRows_,validate=f.ctx.validateWorkerTab_;
+ f.ctx.workerMasterRows_=()=>{reads++;return master();};
+ f.ctx.validateWorkerTab_=(...args)=>{validations++;return validate(...args);};
+ f.ctx.rebuildWorkerTabs(['Frank']);
+ assert.equal(reads,1);assert.equal(validations,2);assert.deepEqual(sh.rows[1],Array.from(f.ctx.workerProjection_(r)));
+});
 console.log(`${passed} tests passed; no Google services called.`);
