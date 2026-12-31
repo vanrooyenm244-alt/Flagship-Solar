@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="flagship-release" content="flagship-ops-v207-capacity-reconciliation">
+<meta name="flagship-release" content="flagship-ops-v208-sseg-pdf-pagination">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1F4E79">
@@ -1441,7 +1441,7 @@ input::placeholder,textarea::placeholder{color:currentColor;opacity:.8}
 </div>
 
 
-<script src="./quote-acceptance-client.js?release=flagship-ops-v196-quote-acceptance"></script><script src="proposal-pdf.js?release=flagship-ops-v207-capacity-reconciliation"></script><script src="user-privileges.js?release=flagship-ops-v151-attendance"></script><script src="stock-count.js?release=flagship-ops-v151-attendance"></script><script>
+<script src="./quote-acceptance-client.js?release=flagship-ops-v196-quote-acceptance"></script><script src="proposal-pdf.js?release=flagship-ops-v208-sseg-pdf-pagination"></script><script src="user-privileges.js?release=flagship-ops-v151-attendance"></script><script src="stock-count.js?release=flagship-ops-v151-attendance"></script><script>
 (function(){
 "use strict";
 
@@ -2409,7 +2409,7 @@ function jcBuildPdf_(){
 /* Standalone SSEG PDF, independent of CDN and canvas. */
 function ssegPdfBytes_(card,groups){
  var saved=(card.sections&&card.sections.sseg)||{},solar=(card.sections&&card.sections.fullsolar)||{};
- function get(k){if(Object.prototype.hasOwnProperty.call(saved,k))return String(saved[k]||'');if(k==='address')return card.site||'';if(k==='reportFor')return 'AC / Inverter Combiner DB & DC/PV Combiner DB';return String(solar[k]||'');}
+ function get(k){if(Object.prototype.hasOwnProperty.call(saved,k))return String(saved[k]==null?'':saved[k]);if(k==='address')return card.site||'';if(k==='reportFor')return 'AC / Inverter Combiner DB & DC/PV Combiner DB';return String(solar[k]==null?'':solar[k]);}
  var pages=[],commands=[],y=780;
  function pdfText(v){return String(v||'').replace(/Ω/g,'ohm').replace(/→/g,' to ').replace(/[\u2010-\u2015]/g,'-').replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/[^\x20-\x7e\xa0-\xff]/g,'?').replace(/[\\()]/g,'\\$&').replace(/[\xa0-\xff]/g,function(c){return '\\'+c.charCodeAt(0).toString(8).padStart(3,'0');});}
  function write(line,size,bold){if(y<55){pages.push(commands);commands=[];y=780;}commands.push('BT /'+(bold?'F2':'F1')+' '+size+' Tf 40 '+y+' Td ('+pdfText(line)+') Tj ET');y-=size+5;}
@@ -2418,7 +2418,7 @@ function ssegPdfBytes_(card,groups){
  write('ADDITIONAL TEST REPORT FOR SSEG',16,true);write('Photovoltaic installations - DRAFT',12,true);
  write('Subject to verification and signature by the registered person.',10,false);
  field('Job Card / customer',String(card.number||'')+' | '+String(card.customer||''));field('Certificate of Compliance (CoC) No.',get('cocNumber'));field('Date of issue',get('issueDate'));field('Test report for DB / Supply',get('reportFor'));
- groups.forEach(function(group,i){if(y<110){pages.push(commands);commands=[];y=780;}y-=7;write('SECTION '+(i+1)+' - '+group[0].replace(/^[0-9]+\s+[—-]\s+/,''),12,true);group[1].forEach(function(f){if(i===0&&['cocNumber','issueDate'].indexOf(f[0])>=0)return;if(i===1&&f[0]==='reportFor')return;field(f[1],get(f[0]));});});
+ groups.forEach(function(group,i){if(y<140){pages.push(commands);commands=[];y=780;}y-=7;write('SECTION '+(i+1)+' - '+group[0].replace(/^[0-9]+\s+[—-]\s+/,''),12,true);group[1].forEach(function(f){if(i===0&&['cocNumber','issueDate'].indexOf(f[0])>=0)return;if(i===1&&f[0]==='reportFor')return;field(f[1],get(f[0]));});});
  y-=8;write('REGISTERED PERSON DECLARATION',12,true);wrap('Actual measurements must be verified and signed by the registered person. Blank results are not compliant. This draft is not a CoC.',75).forEach(l=>write(l,10,false));field('Registered person signature','NOT SIGNED');
  if(commands.length)pages.push(commands);
  var objects=['<< /Type /Catalog /Pages 2 0 R >>','', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'],kids=[];
@@ -6803,10 +6803,10 @@ let b=document.createElement('button'),h=document.createElement('div');b.classNa
 <script src="./xero-customer.js?release=flagship-ops-v151-attendance"></script>
 <script src="./po-inventory.js?release=flagship-ops-v151-attendance"></script>
 <script src="./purchase-orders.js?release=flagship-ops-v151-attendance"></script>
-<script src="./ops-dashboard.js?release=flagship-ops-v207-capacity-reconciliation"></script>
+<script src="./ops-dashboard.js?release=flagship-ops-v208-sseg-pdf-pagination"></script>
 <script src="./ops-updates-v135.js?release=flagship-ops-v172-calendar-confirm"></script>
 
-<script src="./attendance-review.js?release=flagship-ops-v207-capacity-reconciliation"></script><nav id="fsBottomNav" class="fs-bottom-nav hidden" aria-label="Primary navigation">
+<script src="./attendance-review.js?release=flagship-ops-v208-sseg-pdf-pagination"></script><nav id="fsBottomNav" class="fs-bottom-nav hidden" aria-label="Primary navigation">
   <button type="button" data-screen="screenHome" aria-label="Home"><span aria-hidden="true">⌂</span><small>Home</small></button>
   <button type="button" data-screen="screenCalendar" data-permission="calendar.view" aria-label="Calendar"><span aria-hidden="true">▦</span><small>Calendar</small></button>
   <button type="button" data-screen="screenProps" data-permission="proposals.view" aria-label="Estimates"><span aria-hidden="true">▤</span><small>Estimate</small></button>
@@ -6862,9 +6862,9 @@ let b=document.createElement('button'),h=document.createElement('div');b.classNa
 })();
 
 fieldAddressSearch_(document.getElementById('calSite'),function(q){return window.FlagshipQuoteBridge.read({action:'calendarAddressSearch',q:q});});
-</script><script src="./customer-history.js?release=flagship-ops-v207-capacity-reconciliation"></script><script src="./service-centre.js?release=flagship-ops-v207-capacity-reconciliation"></script><script src="ops-diagnostics.js?release=flagship-ops-v207-capacity-reconciliation"></script><script src="stock-transfer.js?release=flagship-ops-v207-capacity-reconciliation"></script><script src="online-booking.js?release=flagship-ops-v207-capacity-reconciliation"></script><script src="./platform-controls.js?release=flagship-ops-v207-capacity-reconciliation"></script>
-<script src="./capacity.js?release=flagship-ops-v207-capacity-reconciliation"></script>
-<script src="./operations-review.js?release=flagship-ops-v207-capacity-reconciliation"></script>
+</script><script src="./customer-history.js?release=flagship-ops-v208-sseg-pdf-pagination"></script><script src="./service-centre.js?release=flagship-ops-v208-sseg-pdf-pagination"></script><script src="ops-diagnostics.js?release=flagship-ops-v208-sseg-pdf-pagination"></script><script src="stock-transfer.js?release=flagship-ops-v208-sseg-pdf-pagination"></script><script src="online-booking.js?release=flagship-ops-v208-sseg-pdf-pagination"></script><script src="./platform-controls.js?release=flagship-ops-v208-sseg-pdf-pagination"></script>
+<script src="./capacity.js?release=flagship-ops-v208-sseg-pdf-pagination"></script>
+<script src="./operations-review.js?release=flagship-ops-v208-sseg-pdf-pagination"></script>
 </body>
 </html>
 
