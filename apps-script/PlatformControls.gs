@@ -1,6 +1,8 @@
 /* Platform controls. Shared legacy Xero properties remain untouched. New connections
  * are immutable, company-scoped and separately verified before activation. */
-var PC_VERSION_='platform-controls-v1',PC_SCOPE_='legacy';
+var PC_VERSION_='platform-controls-v2',PC_SCOPE_='legacy';
+// Verified existing active administrator account; do not use the bootstrap signup name.
+var PC_OWNER_USERNAME_='mj89';
 function pcCompany_(v){if(v==='Flagship Solar'||v==='Hi Service')return v;throw Error('Invalid company');}
 function pcCode_(c){return pcCompany_(c)==='Hi Service'?'HI':'FS';}
 function pcProps_(){return PropertiesService.getScriptProperties();}
@@ -15,7 +17,7 @@ function pcScopedProperties_(){
 function pcWithScope_(scope,fn){var prev=PC_SCOPE_;PC_SCOPE_=scope;try{return fn();}finally{PC_SCOPE_=prev;}}
 function pcWithCompany_(c,fn){var id=pcActive_(c);return pcWithScope_(id==='legacy'?'legacy':pcPrefix_(c,id),fn);}
 function pcRouteCompany_(body){var a=String(body.action||'');if(/^hi[A-Z]/.test(a))return 'Hi Service';return body.company==='Hi Service'?'Hi Service':'Flagship Solar';}
-function pcOwner_(b){var u=auth_(b,'Admin');if(u.role!=='Admin'||String(u.username).toLowerCase()!==String(ADMIN_USERNAME).toLowerCase()||!permissionAllowed_(u,pcCompany_(b.company),'users.manage'))throw Error('Platform Owner access required');return u;}
+function pcOwner_(b){var u=auth_(b,'Admin');if(u.role!=='Admin'||String(u.username).toLowerCase()!==PC_OWNER_USERNAME_||!permissionAllowed_(u,pcCompany_(b.company),'users.manage'))throw Error('Platform Owner access required');return u;}
 function pcLog_(u,action,detail){log_(u.username,action,detail,'','');}
 function pcDescriptor_(c,id){var p=pcProps_(),prefix=id==='legacy'?'':pcPrefix_(c,id);return {id:id,mode:id==='legacy'?'shared R&D':'independent',configured:!!p.getProperty(prefix+'XERO_CLIENT_ID'),connected:!!p.getProperty(prefix+'XERO_REFRESH_TOKEN'),tenantName:p.getProperty(prefix+'XERO_TENANT_NAME')||'',tenantId:p.getProperty(prefix+'XERO_TENANT_ID')||''};}
 function pcStatus_(b){var c=pcCompany_(b.company),u=pcOwner_(b),p=pcProps_(),id=pcCandidate_(c),candidate=null;if(id){var prefix=pcPrefix_(c,id);candidate={id:id,connected:!!p.getProperty(prefix+'XERO_REFRESH_TOKEN'),choices:JSON.parse(p.getProperty(prefix+'PC_ORGS')||'[]')};}var a=pcDescriptor_(c,pcActive_(c));return {ok:true,version:PC_VERSION_,company:c,platformOwner:true,user:u.username,active:{id:a.id,mode:a.mode,tenantName:a.tenantName,connected:a.connected},candidate:candidate,internalAccounting:'planned; not enabled',redirectUri:ScriptApp.getService().getUrl()};}
