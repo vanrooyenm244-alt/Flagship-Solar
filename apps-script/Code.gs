@@ -958,7 +958,8 @@ function tsReview_(user,body){
     if(at<0)throw Error('Approval not found');
     var row=vals[at];if(row[6]!=='Pending')throw Error('This submission has already been reviewed');
     if(body.expectedVersion){
-      var current=tsRecords_(body).entries.find(function(r){return r.id===id;});
+      if(!permissionAllowed_(user,permissionCompany_(body),'timesheets.view_own'))throw Error('Timesheet access required');
+      var current=tsApprovalRecord_(row);if(current)tsRecordVersion_(current);
       if(!current||current.version!==String(body.expectedVersion))throw Error('This row changed. Refresh before reviewing it.');
     }
     if(action==='approve'){

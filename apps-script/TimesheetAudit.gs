@@ -19,11 +19,15 @@ function tsRecords_(body){
   approvals.forEach(function(a){if(a[6]==='Approved'&&String(a[1])===String(r[3])&&dateStr_(a[2])===ds)match=a;});
   out.push({id:'',worker:String(r[3]),date:ds,timeIn:timeTxt_(r[5]).replace(/^'/,''),timeOut:timeTxt_(r[6]).replace(/^'/,''),lunch:Number(r[7]),job:String(r[4]||''),note:String(r[11]||''),normal:Number(r[8]),overtime:Number(r[9]),publicHoliday:String(r[2]).toLowerCase().indexOf('holiday')>=0,status:'Approved',submittedBy:match?String(match[4]):'Legacy record — not recorded',submittedAt:match?String(match[5]):'',approvedBy:match?String(match[7]):String(r[12]||''),approvedAt:match?String(match[8]):String(r[13]||'')});
  });
- approvals.forEach(function(r){if(!allowed(r[1])||['Pending','Rejected','Cancelled'].indexOf(String(r[6]))<0)return;var p;try{p=JSON.parse(String(r[3]));}catch(e){return;}var c=calc_(p.date,p.timeIn,p.timeOut,p.lunch)||{};out.push({id:String(r[0]),worker:String(r[1]),date:dateStr_(r[2]),timeIn:p.timeIn,timeOut:p.timeOut,lunch:p.lunch,job:p.job||'',note:p.note||'',normal:c.normal||0,overtime:c.overtime||0,publicHoliday:String(c.dayType||'').toLowerCase().indexOf('holiday')>=0,status:String(r[6]),submittedBy:String(r[4]),submittedAt:String(r[5]),approvedBy:r[6]==='Approved'?String(r[7]):'',reviewedBy:String(r[7]||''),approvedAt:String(r[8]||'')});});
+ approvals.forEach(function(r){if(!allowed(r[1])||['Pending','Rejected','Cancelled'].indexOf(String(r[6]))<0)return;var item=tsApprovalRecord_(r);if(item)out.push(item);});
  out.sort(function(a,b){return a.worker.localeCompare(b.worker)||a.date.localeCompare(b.date)||a.status.localeCompare(b.status);});
- out.forEach(function(r){r.version=JSON.stringify(r);r.cycle=cycleKey_(cycleOf_(new Date(r.date+'T12:00:00')));});
+ out.forEach(tsRecordVersion_);
  return {ok:true,admin:admin,entries:out};
 }
+
+// Reconstruct exactly the same optimistic-concurrency record directly from one approval row.
+function tsApprovalRecord_(r){var p;try{p=JSON.parse(String(r[3]));}catch(e){return null;}var c=calc_(p.date,p.timeIn,p.timeOut,p.lunch)||{};return {id:String(r[0]),worker:String(r[1]),date:dateStr_(r[2]),timeIn:p.timeIn,timeOut:p.timeOut,lunch:p.lunch,job:p.job||'',note:p.note||'',normal:c.normal||0,overtime:c.overtime||0,publicHoliday:String(c.dayType||'').toLowerCase().indexOf('holiday')>=0,status:String(r[6]),submittedBy:String(r[4]),submittedAt:String(r[5]),approvedBy:r[6]==='Approved'?String(r[7]):'',reviewedBy:String(r[7]||''),approvedAt:String(r[8]||'')};}
+function tsRecordVersion_(r){r.version=JSON.stringify(r);r.cycle=cycleKey_(cycleOf_(new Date(r.date+'T12:00:00')));return r;}
 function tsManage_(body){
  var u=auth_(body);if(u.role!=='Admin')throw Error('Only Admin may correct or cancel timesheets');
  var reason=String(body.reason||'').trim();if(reason.length<3)throw Error('Enter a reason for this change');
@@ -31,10 +35,10 @@ function tsManage_(body){
 
  // Route approval/rejection through the single approval lock; never nest ScriptLock.
  if(action==='approve'||action==='reject'){
-  var pending=tsRecords_(body).entries.find(function(r){return r.version===body.version;});
-  if(!pending)throw Error('This row changed. Refresh before editing it.');
-  if(pending.status!=='Pending')throw Error('Only pending submissions can be reviewed');
-  return tsReview_(u,{id:pending.id,decision:action,reason:reason,user:body.user,pass:body.pass,company:body.company,expectedVersion:pending.version});
+  // The version contains the immutable request ID; the exact version is verified against the live row under lock.
+  var pending;try{pending=JSON.parse(String(body.version||''));}catch(e){throw Error('This row changed. Refresh before editing it.');}
+  if(!pending||pending.status!=='Pending'||!pending.id)throw Error('Only pending submissions can be reviewed');
+  return tsReview_(u,{id:String(pending.id),decision:action,reason:reason,user:body.user,pass:body.pass,company:body.company,expectedVersion:String(body.version)});
  }
 
  var lock=LockService.getScriptLock(),projectionWorker='',response=null;lock.waitLock(20000);
