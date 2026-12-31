@@ -708,6 +708,11 @@ function workerSheet_(worker) {
   preflightWorkerTabs_([worker], true);
   var ss = timesheetSpreadsheet_();
   var destination = validateWorkerTab_(worker, workerMasterRows_());
+  return materializeWorkerSheet_(ss, destination);
+}
+
+// Only called with a freshly validated destination; do not expose to request routes.
+function materializeWorkerSheet_(ss, destination) {
   var name = destination.name;
   var sh = destination.sheet;
   if (!sh) {
@@ -796,8 +801,11 @@ function rebuildWorkerTabs(requestedWorkers) {
   if(scoped)requestedWorkers.forEach(function(w){if(!byWorker[w])byWorker[w]=[];});
   var count = 0;
   Object.keys(byWorker).forEach(function (w) {
-    validateWorkerTab_(w, workerMasterRows_());
-    var sh = workerSheet_(w);
+    // The complete preflight has already checked global collisions and adopted
+    // only proven legacy copies. Revalidate the destination immediately before
+    // changing it, reusing the master snapshot that feeds this projection.
+    var destination = validateWorkerTab_(w, data);
+    var sh = materializeWorkerSheet_(timesheetSpreadsheet_(), destination);
     if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, WORKER_COLS.length).clearContent();
     if(byWorker[w].length)sh.getRange(2, 5, byWorker[w].length, 2).setNumberFormat('@');
     if(byWorker[w].length)sh.getRange(2, 1, byWorker[w].length, WORKER_COLS.length).setValues(byWorker[w]);
