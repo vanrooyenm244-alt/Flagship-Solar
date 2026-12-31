@@ -1640,7 +1640,7 @@ function jobCardDelete_(body){
 }
 function jobCardDeleteLocked_(body){
   var u=auth_(body,['Admin','Technician']),id=String(body.id||'').trim();if(!id)throw new Error('Job Card ID is required.');
-  var sh=jobCardsSheet_(),n=sh.getLastRow();if(n<2)return {ok:true};var vals=sh.getRange(2,1,n-1,12).getValues();for(var i=0;i<vals.length;i++)if(String(vals[i][0])===id){sh.deleteRow(i+2);log_(u.username,'jobCardDelete',String(vals[i][1]||id),'','');return {ok:true};}return {ok:true};
+  var sh=jobCardsSheet_(),n=sh.getLastRow();if(n<2)return {ok:true};var vals=sh.getRange(2,1,n-1,12).getValues();for(var i=0;i<vals.length;i++)if(String(vals[i][0])===id){var d=crJobDecode_(vals[i][11],false),requestHi=String(body.company||'')==='Hi Service',cardHi=d.company==='Hi Service'||/^hi:tt:/.test(id);if(requestHi!==cardHi)throw Error('Job Card belongs to another company.');sh.deleteRow(i+2);log_(u.username,'jobCardDelete',String(vals[i][1]||id),'','');return {ok:true};}return {ok:true};
 }
 
 /* ================= CALENDAR / SCHEDULING ================= */
